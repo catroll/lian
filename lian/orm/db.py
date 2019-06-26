@@ -189,7 +189,10 @@ class ConnectionPool(object):
         self.ensure_inited()
 
         _config = copy.deepcopy(self.get_config(db))
-        _config['passwd'] = '*' * 6
+        if 'passwd' in _config:
+            _config['passwd'] = '*' * 6
+        if 'password' in _config:
+            _config['password'] = '*' * 6
         self.logger.debug('connecting database: %r', _config)
 
         while True:
