@@ -302,7 +302,7 @@ class SMTP(object):
     def _get_socket(self, host, port, timeout):
         # This makes it simpler for SMTP_SSL to use the SMTP connect code
         # and just alter the socket connection bit.
-        LOG.debug('connect: (%s, %s)', (host, port))
+        LOG.debug('connect: (%s, %s)', host, port)
         return socket.create_connection((host, port), timeout)
 
     def connect(self, host='localhost', port=0):
@@ -328,7 +328,7 @@ class SMTP(object):
         if not port:
             port = self.default_port
 
-        LOG.debug('connect: (%s, %s)', (host, port))
+        LOG.debug('connect: (%s, %s)', host, port)
         self.sock = self._get_socket(host, port, self.timeout)
         code, msg = self.getreply()
         LOG.debug('connect: %s / %s', code, msg)
