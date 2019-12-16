@@ -78,6 +78,7 @@ class ConnectionPool(object):
     _instance_lock = threading.Lock()
 
     _config = {}
+    _config_grouped = {}
     logger = None
     default_db = DEFAULT_DB
 
@@ -93,16 +94,21 @@ class ConnectionPool(object):
         for db_label, db_config in config.items():
             assert isinstance(db_label, str)
             assert isinstance(db_config, dict)
+            if db_config.get('disabled', False):
+                cls.logger.info('%s: disabled', db_label)
+                continue
             db_config.update({k: copy.deepcopy(v) for k, v in DEFAULT_CONFIG.items() if k not in db_config})
+            db_config['db_label'] = db_label
             if 'database' not in db_config:
                 db_config['database'] = db_config.get('db', db_label)
+            cls._config[db_label] = db_config
+            cls._config_grouped.setdefault(db_config['database'], []).append(db_label)
 
-        if cls.default_db not in config:
-            cls.default_db = next(iter(config.keys()))
-            cls.logger.debug('All databases: %r', list(config.keys()))
+        if cls.default_db not in cls._config:
+            db_labels = list(cls._config.keys())
+            cls.default_db = db_labels[0]
+            cls.logger.debug('All databases: %r', db_labels)
             cls.logger.info('The database config has not DEFAULT_DB, choose %s as default database', cls.default_db)
-
-        cls._config = config
 
     @classmethod
     def is_inited(cls):
@@ -118,6 +124,10 @@ class ConnectionPool(object):
         if not db_label or db_label == DEFAULT_DB:
             db_label = cls.default_db
         return db_label
+
+    @classmethod
+    def db_labels(cls, db_name):
+        return cls._config_grouped.get(db_name, [])
 
     @classmethod
     def set_logger(cls, logger):
@@ -360,13 +370,17 @@ class ObjectNotFound(Exception):
 
 
 class BASE(object):
-    __database__ = ''
+    __database__ = DEFAULT_DB  # 真实的数据库名称或 default
     __table__ = ''  # 表名
     __pk__ = 'id'  # 主键
     __fields__ = tuple()
 
     def __init__(self):
         pool = ConnectionPool.instance()
+        if self.__database__ == DEFAULT_DB:
+            self.database_name = pool.get_config(pool.default_db)['database']
+        else:
+            self.database_name = self.__database__
         self.logger = pool.logger
         self.sql = statement.SQL(self.table_name, database=self.database_name, logger=self.logger)
 
@@ -377,15 +391,6 @@ class BASE(object):
         if self.__table__:
             return self.__table__
         return camel2underline(self.__class__.__name__)
-
-    @property
-    def database_name(self):
-        # 获取真实的数据库名称
-        config = ConnectionPool.get_config(db_label=self.__database__)
-        name = config.get('database', None) or config.get('db', None)
-        if name is None:
-            raise Exception('model %s has not specified database!' % self.__class__.__name__)
-        return name
 
     @property
     def full_table_name(self):
@@ -403,9 +408,11 @@ class BASE(object):
             raise ObjectNotFound('%s #%s' % (self.full_table_name, pk))
         return rows[0]
 
-    def select(self, fields=None, conditions=None, limit=None, offset=None, order_by=None, group_by=None, raw_sql=None):
+    def select(self, fields=None, conditions=None, limit=None, offset=None, order_by=None, group_by=None, raw_sql=None, flag=None):
+        if not flag:
+            flag = {'table': self.table_name, 'action': 'select'}
         sql = raw_sql or self.sql.select(fields, conditions, limit, offset, order_by, group_by)
-        result = query(sql, db_label=self.__database__)
+        result = query(sql, db_label=self.strategy(flag))
         return result['rows'] if result else []
 
     def find(self, fields=None, conditions=None, offset=None, order_by=None, raw_sql=None):
@@ -418,23 +425,32 @@ class BASE(object):
     def insert(self, values, fields=None, mode='insert',
                update=None,  # mode = update
                conditions=None,  # mode = insert-not-exists
-               refetch=False):
+               refetch=False,
+               flag=None):
         if not fields:
             fields = self.__fields__
+        if not flag:
+            flag = {'table': self.table_name, 'action': 'insert'}
+        db_label = self.strategy(flag)
+        logger = self.get_logger(db_label)
         sql = self.sql.insert(values, fields=fields, mode=mode, update=update, conditions=conditions)
-        result = execute(sql, auto_commit=True, db_label=self.__database__)
+        result = execute(sql, auto_commit=True, db_label=db_label)
         if not result:
-            self.logger.warning('insert return %s: %s', result, sql)
+            logger.warning('insert return %s: %s', result, sql)
             return None
         return self.get(result['lastrowid']) if refetch else result['lastrowid']
 
-    def insert_many(self, fields, values_list, update_fields=None):
+    def insert_many(self, fields, values_list, update_fields=None, flag=None):
         if not fields:
             fields = self.__fields__
+        if not flag:
+            flag = {'table': self.table_name, 'action': 'insert'}
+        db_label = self.strategy(flag)
+        logger = self.get_logger(db_label)
         sql = self.sql.insert_many(fields, values_list, update_fields)
-        result = execute(sql, auto_commit=True, db_label=self.__database__)
+        result = execute(sql, auto_commit=True, db_label=db_label)
         if not result:
-            self.logger.warning('insert return %s: %s', result, sql)
+            logger.warning('insert return %s: %s', result, sql)
             return None
 
         # {
@@ -446,20 +462,54 @@ class BASE(object):
         # }
         excepted_rows = len(values_list)
         if result['rowcount'] != excepted_rows:
-            self.logger.warning('insert %s rows (excepted: %s)', result['rowcount'], excepted_rows)
+            logger.warning('insert %s rows (excepted: %s)', result['rowcount'], excepted_rows)
         return result
 
-    def update(self, values, conditions=None):
+    def update(self, values, conditions=None, flag=None):
+        if not flag:
+            flag = {'table': self.table_name, 'action': 'update'}
+        db_label = self.strategy(flag)
         sql = self.sql.update(values, conditions=conditions)
-        result = execute(sql, auto_commit=True, db_label=self.__database__)
+        result = execute(sql, auto_commit=True, db_label=db_label)
         return result['rowcount']  # 影响行数
 
-    def count(self, conditions=None):
+    def count(self, conditions=None, flag=None):
+        if not flag:
+            flag = {'table': self.table_name, 'action': 'count'}
+        db_label = self.strategy(flag)
         sql = self.sql.count(conditions)
-        result = query(sql, db_label=self.__database__)
+        result = query(sql, db_label=db_label)
         return result['rows'][0]['COUNT(1)'] if result else 0
 
-    def delete(self, conditions=None):
+    def delete(self, conditions=None, flag=None):
+        if not flag:
+            flag = {'table': self.table_name, 'action': 'delete'}
+        db_label = self.strategy(flag)
         sql = self.sql.delete(conditions)
-        result = execute(sql, auto_commit=True, db_label=self.__database__)
+        result = execute(sql, auto_commit=True, db_label=db_label)
         return result['rowcount']  # 影响行数
+
+    def strategy(self, flag=None):
+        pool = ConnectionPool.instance()
+        chosen = None
+        db_labels = pool.db_labels(self.database_name)
+        assert db_labels, 'no config is availabled for %s' % self.database_name
+        if not flag:
+            return db_labels[0]
+        for db_label in db_labels:
+            config = pool.get_config(db_label)
+            tables = config.get('tables', None)
+            if tables and flag['table'] not in tables:
+                self.logger.debug('%s: denied by table restriction: %r, %r',
+                                  db_label, flag['table'], tables)
+                continue
+            actions = config.get('actions', None)
+            if actions and flag['action'] not in actions:
+                self.logger.debug('%s: denied by action restriction: %r, %r',
+                                  db_label, flag['action'], actions)
+                continue
+            chosen = db_label
+            break
+        assert chosen, 'no config matched for %s' % self.database_name
+        self.logger.debug('choose %s', chosen)
+        return chosen
