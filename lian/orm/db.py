@@ -41,11 +41,14 @@ DEFAULT_CONFIG = {
     'cursorclass': pymysql.cursors.DictCursor,
     'MaxConnections': DEFAULT_CONNECTIONS,
 }
-LOG = logging.getLogger(__name__)
+LOGGER_NAME = 'lian.orm.db'
+LOG = logging.getLogger(LOGGER_NAME)
 VALID_DB_PARAMS = inspect.getargs(pymysql.connections.Connection.__init__.__code__).args[1:]
 
 
 class PooledConnection(object):
+    """连接"""
+
     def __init__(self, pool, db_label, connection):
         self._connection = connection
         self._db_label = db_label
@@ -71,15 +74,18 @@ def init(config):
 
 
 class ConnectionPool(object):
+    """连接池"""
     _instance_lock = threading.Lock()
 
     _config = {}
-    _logger = None
+    logger = None
     _default_db = DEFAULT_DB
 
     @classmethod
     def init(cls, config):
-        LOG.debug('ConnectionPool.init')
+        if not cls.logger:
+            cls.logger = LOG
+        cls.logger.debug('ConnectionPool.init')
         if cls.is_inited():
             raise Exception('ConnectionPool inited already')
 
@@ -93,8 +99,8 @@ class ConnectionPool(object):
 
         if cls._default_db not in config:
             cls._default_db = next(iter(config.keys()))
-            LOG.debug('All databases: %r', list(config.keys()))
-            LOG.info('The database config has not DEFAULT_DB, choose %s as default database', cls._default_db)
+            cls.logger.debug('All databases: %r', list(config.keys()))
+            cls.logger.info('The database config has not DEFAULT_DB, choose %s as default database', cls._default_db)
 
         cls._config = config
 
@@ -114,15 +120,15 @@ class ConnectionPool(object):
         return db_label
 
     @classmethod
-    def set_logger(cls, logger=logging.root):
-        cls._logger = logger
+    def set_logger(cls, logger):
+        cls.logger = logger
 
     @classmethod
     def get_config(cls, db_label=None):
         return cls._config[cls.real_db(db_label)]
 
     def get_logger(self, db_label=None):
-        return self._loggers.get(self.real_db(db_label), self._logger)
+        return self._loggers.get(self.real_db(db_label), self.logger)
 
     def get_queue(self, db_label=None):
         return self._queues[self.real_db(db_label)]
@@ -132,7 +138,6 @@ class ConnectionPool(object):
 
     def __init__(self):
         self.ensure_inited()
-        self.logger = self._logger or LOG
         self.logger.info('init')
 
         self._queues = {}
@@ -142,7 +147,8 @@ class ConnectionPool(object):
         for db_label in self._config:
             db_config = self.get_config(db_label)
 
-            logger = db_config.pop('Logger', self.logger)
+            logger = db_config.pop('Logger', None)
+            logger = logger or logging.getLogger('%s:%s' % (LOGGER_NAME, db_label))
             assert isinstance(logger, logging.Logger), 'param logger of db config error: %r' % logger
             self._loggers[db_label] = logger
 
@@ -161,24 +167,26 @@ class ConnectionPool(object):
         return 'queue of %s size: %s + %s / %s' % (db_label, q.qsize(), len(q_using), q.maxsize)
 
     def is_connection_using(self, conn, db_label):
+        logger = self.get_logger(db_label)
         if db_label is None:
             return any((self.is_connection_using(conn, db_label) for db_label in self._config))
         db_label = self.real_db(db_label)
         id_conn = id(conn)
         q_using = self.get_queue_using(db_label)
-        self.logger.debug('is_connection_using(%s): %r in %r', db_label, id_conn, q_using)
+        logger.debug('is_connection_using(%s): %r in %r', db_label, id_conn, q_using)
         return id_conn in q_using
 
     def build_connection(self, db_label):
+        logger = self.get_logger(db_label)
         db_label = self.real_db(db_label)
         q = self.get_queue(db_label)
         q_using = self.get_queue_using(db_label)
         if q.qsize() + len(q_using) >= q.maxsize:
             return
-        self.logger.debug('build connection at %s', db_label)
+        logger.debug('build connection at %s', db_label)
         conn = self.connect(db_label)
         q.put(conn)
-        self.logger.debug('after build connection, %s', self.get_queue_status(db_label))
+        logger.debug('after build connection, %s', self.get_queue_status(db_label))
 
     @classmethod
     def instance(cls):
@@ -190,6 +198,7 @@ class ConnectionPool(object):
         return cls._instance
 
     def connect(self, db_label):
+        logger = self.get_logger(db_label)
         self.ensure_inited()
 
         db_label = self.real_db(db_label)
@@ -199,28 +208,30 @@ class ConnectionPool(object):
             _config['passwd'] = '*' * 6
         if 'password' in _config:
             _config['password'] = '*' * 6
-        self.logger.debug('connecting database: %r', _config)
+        logger.debug('connecting database: %r', _config)
 
         while True:
             try:
                 params = {k: v for k, v in config.items() if k in VALID_DB_PARAMS}
                 conn = pymysql.connect(**params)
-                LOG.debug('ping...')
+                logger.debug('ping...')
                 conn.ping()
                 break
             except Exception as e:
-                self.logger.exception('connect failed: %s, retrying...', e)
+                logger.exception('connect failed: %s, retrying...', e)
                 time.sleep(1)
-        self.logger.info('database connected')
+
+        logger.info('database connected')
         return conn
 
     def acquire(self, db_label):
+        logger = self.get_logger(db_label)
         self.ensure_inited()
 
         db_label = self.real_db(db_label)
         q = self.get_queue(db_label)
         q_using = self.get_queue_using(db_label)
-        self.logger.debug('acquire connection at %s', db_label)
+        logger.debug('acquire connection at %s', db_label)
         if q.empty():
             self.build_connection(db_label)
 
@@ -228,28 +239,29 @@ class ConnectionPool(object):
             conn = q.get()
             conn_error = False
             try:
-                LOG.debug('ping...')
+                logger.debug('ping...')
                 conn.ping()
                 break
             except Exception as e:
-                self.logger.exception(e)
+                logger.exception(e)
                 conn_error = True
 
             if conn_error:
-                self.logger.warning('Connection error, try to close it...')
+                logger.warning('Connection error, try to close it...')
                 try:
                     conn.close()
                 except Exception as conn_close_error:
-                    self.logger.exception(conn_close_error)
+                    logger.exception(conn_close_error)
                 self.build_connection(db_label)
 
         q_using.append(id(conn))
-        self.logger.debug('after acquire connection, %s', self.get_queue_status(db_label))
+        logger.debug('after acquire connection, %s', self.get_queue_status(db_label))
         return conn
 
     def release(self, conn, db_label):
+        logger = self.get_logger(db_label)
         # import traceback
-        # self.logger.debug('TraceBack:\n' + (''.join(traceback.format_stack())))
+        # logger.debug('TraceBack:\n' + (''.join(traceback.format_stack())))
 
         self.ensure_inited()
 
@@ -260,14 +272,14 @@ class ConnectionPool(object):
         q_using = self.get_queue_using(db_label)
 
         if not self.is_connection_using(conn, db_label):
-            self.logger.warning('The connection #%d is not using, ignore release... (using connections: %r)', id_conn,
-                                q_using)
+            logger.warning('The connection #%d is not using, ignore release... (using connections: %r)',
+                           id_conn, q_using)
             return
 
-        self.logger.debug('release connection %d at %s', id_conn, db_label)
+        logger.debug('release connection %d at %s', id_conn, db_label)
         q.put(conn)
         q_using.remove(id_conn)
-        self.logger.debug('after release connection, %s', self.get_queue_status(db_label))
+        logger.debug('after release connection, %s', self.get_queue_status(db_label))
 
 
 class ConnectionContext:
@@ -349,11 +361,13 @@ class ObjectNotFound(Exception):
 
 class BASE(object):
     __database__ = ''
-    __table__ = ''
-    __pk__ = 'id'
+    __table__ = ''  # 表名
+    __pk__ = 'id'  # 主键
     __fields__ = tuple()
 
     def __init__(self):
+        pool = ConnectionPool.instance()
+        self.logger = pool.logger
         self.sql = statement.SQL(self.table_name, database=self.database_name, logger=self.logger)
 
     @property
@@ -377,10 +391,9 @@ class BASE(object):
     def full_table_name(self):
         return '%s.%s' % (self.database_name, self.table_name)
 
-    @property
-    def logger(self):
+    def get_logger(self, db_label):
         pool = ConnectionPool.instance()
-        return pool.get_logger(self.database_name)
+        return pool.get_logger(db_label)
 
     def get(self, pk, key=None):
         if not key:
