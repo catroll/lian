@@ -20,6 +20,7 @@ server_public_key=None
 from __future__ import absolute_import, print_function
 
 import copy
+import inspect
 import logging
 import threading
 import time
@@ -41,6 +42,7 @@ DEFAULT_CONFIG = {
     'MaxConnections': DEFAULT_CONNECTIONS,
 }
 LOG = logging.getLogger(__name__)
+VALID_DB_PARAMS = inspect.getargs(pymysql.connections.Connection.__init__.__code__).args[1:]
 
 
 class PooledConnection(object):
@@ -188,7 +190,8 @@ class ConnectionPool(object):
     def connect(self, db=DEFAULT_DB):
         self.ensure_inited()
 
-        _config = copy.deepcopy(self.get_config(db))
+        config = self.get_config(db)
+        _config = copy.deepcopy(config)
         if 'passwd' in _config:
             _config['passwd'] = '*' * 6
         if 'password' in _config:
@@ -197,7 +200,8 @@ class ConnectionPool(object):
 
         while True:
             try:
-                conn = pymysql.connect(**self.get_config(db))
+                params = {k: v for k, v in config.items() if k in VALID_DB_PARAMS}
+                conn = pymysql.connect(**params)
                 LOG.debug('ping...')
                 conn.ping()
                 break
