@@ -65,11 +65,20 @@ class SQLNode(object):
     def _exp_like(self):
         return "`%s` LIKE '%%%s%%'" % (self.escaped_key, self.escaped_value_str)
 
+    def _exp_not_like(self):
+        return "`%s` NOT LIKE '%%%s%%'" % (self.escaped_key, self.escaped_value_str)
+
     def _exp_startswith(self):
         return "`%s` LIKE '%s%%'" % (self.escaped_key, self.escaped_value_str)
 
+    def _exp_not_startswith(self):
+        return "`%s` NOT LIKE '%s%%'" % (self.escaped_key, self.escaped_value_str)
+
     def _exp_endswith(self):
         return "`%s` LIKE '%%%s'" % (self.escaped_key, self.escaped_value_str)
+
+    def _exp_not_endswith(self):
+        return "`%s` NOT LIKE '%%%s'" % (self.escaped_key, self.escaped_value_str)
 
     def _exp_lt(self):
         return '`%s` < %s' % (self.escaped_key, self.escaped_value)
@@ -111,7 +120,10 @@ class SQLNodeTree(object):
     def __str__(self):
         if not self.nodes:
             return '1'
-        return '(' + (' %s ' % self.relation).join(str(i) for i in self.nodes) + ')'
+        template = 'NOT (%s)' if self.reverse else '(%s)'
+        join_str = ' %s ' % self.relation
+        conditions = map(str, self.nodes)
+        return template % join_str.join(conditions)
 
 
 def make_tree(conditions, logger=LOG):
@@ -124,6 +136,7 @@ def make_tree(conditions, logger=LOG):
 
     assert isinstance(conditions, (tuple, list, dict))
 
+    # AND
     if isinstance(conditions, dict):
         nodes = [SQLNode(k, v) for k, v in conditions.items()]
         return SQLNodeTree(nodes)
