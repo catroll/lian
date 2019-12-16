@@ -112,7 +112,7 @@ class ConnectionPool(object):
         return db
 
     @classmethod
-    def set_logger(cls, logger):
+    def set_logger(cls, logger=logging.root):
         cls._logger = logger
 
     @classmethod
