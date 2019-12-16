@@ -217,8 +217,8 @@ class YAMLConfigFileParser(ConfigFileParser):
 
         try:
             parsed_obj = yaml.safe_load(stream)
-        except Exception as e:
-            raise ConfigFileParserException("Couldn't parse config file: %s" % e)
+        except Exception as error:
+            raise ConfigFileParserException("Couldn't parse config file: %s" % error)
 
         if not isinstance(parsed_obj, dict):
             raise ConfigFileParserException("The config file doesn't appear to "
