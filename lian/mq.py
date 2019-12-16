@@ -5,14 +5,13 @@ import logging
 import threading
 import time
 
+import pika
 from six.moves import queue
 
-import pika
+LOG = logging.getLogger(__name__)
 
 AUTO_RECOVER = 60
 UPDATE_INTERVAL = 10
-
-LOG = logging.getLogger(__name__)
 
 
 class MQInstance(object):
@@ -44,8 +43,8 @@ class MQInstance(object):
     def reconnect(self):
         try:
             self.connect()
-        except Exception as e:
-            LOG.exception(e)
+        except Exception as error:
+            LOG.exception(error)
 
     def produce(self, msg_str):
         self.message_queue.put(msg_str)
@@ -68,8 +67,8 @@ class MQInstance(object):
                                                 body=msg_str,
                                                 properties=pika.BasicProperties(delivery_mode=2, ))
                     break
-                except Exception as e:
-                    LOG.exception(e)
+                except Exception as error:
+                    LOG.exception(error)
                     self.close()
                     time.sleep(1)
                     self.reconnect()
@@ -80,5 +79,5 @@ class MQInstance(object):
                 self._channel.close()
             if self._connection:
                 self._connection.close()
-        except Exception as e:
-            LOG.exception(e)
+        except Exception as error:
+            LOG.exception(error)
