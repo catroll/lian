@@ -79,7 +79,7 @@ class ConnectionPool(object):
 
     _config = {}
     logger = None
-    _default_db = DEFAULT_DB
+    default_db = DEFAULT_DB
 
     @classmethod
     def init(cls, config):
@@ -97,10 +97,10 @@ class ConnectionPool(object):
             if 'database' not in db_config:
                 db_config['database'] = db_config.get('db', db_label)
 
-        if cls._default_db not in config:
-            cls._default_db = next(iter(config.keys()))
+        if cls.default_db not in config:
+            cls.default_db = next(iter(config.keys()))
             cls.logger.debug('All databases: %r', list(config.keys()))
-            cls.logger.info('The database config has not DEFAULT_DB, choose %s as default database', cls._default_db)
+            cls.logger.info('The database config has not DEFAULT_DB, choose %s as default database', cls.default_db)
 
         cls._config = config
 
@@ -116,7 +116,7 @@ class ConnectionPool(object):
     @classmethod
     def real_db(cls, db_label=None):
         if not db_label or db_label == DEFAULT_DB:
-            db_label = cls._default_db
+            db_label = cls.default_db
         return db_label
 
     @classmethod
