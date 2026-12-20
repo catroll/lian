@@ -61,6 +61,10 @@ a tag in this repository.
   `set()` no longer expires keys by default. Connection keywords pass
   through, unknown commands are forwarded, and `set_list()` accepts
   `first_push=False`.
+- Mongo: `get_client()` caches the client and sets connection timeouts,
+  `delete()`/`delete_sync()` use `delete_one`, `read_fail(db, col)` takes
+  the names and returns the first document, and monitoring registration is
+  idempotent with an `unregister()`.
 - The SSH tests read their host and credentials from `LIAN_TEST_SSH_*`
   instead of a hard-coded password, and skip when no host is configured.
 

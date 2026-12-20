@@ -91,11 +91,41 @@ class TopologyLogger(monitoring.TopologyListener):
                          "closed".format(event))
 
 
+_REGISTERED = {}
+_LISTENER_LISTS = {
+    CommandLogger: 'command_listeners',
+    ServerLogger: 'server_listeners',
+    HeartbeatLogger: 'server_heartbeat_listeners',
+    TopologyLogger: 'topology_listeners',
+}
+
+
 def register(logger):
-    monitoring.register(CommandLogger(logger))
-    monitoring.register(ServerLogger(logger))
-    monitoring.register(HeartbeatLogger(logger))
-    monitoring.register(TopologyLogger(logger))
+    listeners = [
+        CommandLogger(logger),
+        ServerLogger(logger),
+        HeartbeatLogger(logger),
+        TopologyLogger(logger),
+    ]
+    for listener in listeners:
+        key = type(listener)
+        if key in _REGISTERED:
+            continue
+        monitoring.register(listener)
+        _REGISTERED[key] = listener
+
+
+def unregister():
+    listeners = list(_REGISTERED.values())
+    _REGISTERED.clear()
+    for listener in listeners:
+        attr = _LISTENER_LISTS.get(type(listener))
+        container = getattr(getattr(monitoring, '_LISTENERS', None), attr, None)
+        if container is not None:
+            try:
+                container.remove(listener)
+            except ValueError:
+                pass
 
 
 def __test():

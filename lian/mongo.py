@@ -21,6 +21,7 @@ from tornado import gen
 DBS = {}  # 'name': {}
 
 LOG = logging.getLogger(__name__)
+DEFAULT_TIMEOUT_MS = 3000
 
 
 class MongoClient(object):
@@ -37,15 +38,24 @@ class MongoClient(object):
                 or 'kwargs' not in config or not isinstance(config['kwargs'], dict):
             raise Exception('Get a wrong MongoDB configuration name')
 
-        if config.get('_conn'):
-            config['_conn'] = motor.motor_tornado.MotorClient(*config['args'], **config['kwargs'])
+        if not config.get('_conn'):
+            kwargs = dict(config['kwargs'])
+            kwargs.setdefault('connectTimeoutMS', DEFAULT_TIMEOUT_MS)
+            kwargs.setdefault('socketTimeoutMS', DEFAULT_TIMEOUT_MS)
+            config['_conn'] = motor.motor_tornado.MotorClient(*config['args'], **kwargs)
         return config['_conn']
+
+    @gen.coroutine
+    def ping(self, name):
+        client = self.get_client(name)
+        yield client.admin.command('ping')
+        raise gen.Return(True)
 
     @gen.coroutine
     def delete(self, name, db, col, _id):
         client = self.get_client(name)
         try:
-            yield client[db][col].remove({'_id': ObjectId(_id)})
+            yield client[db][col].delete_one({'_id': ObjectId(_id)})
         except Exception as e:
             self.logger.exception('Delete document from mongo failed [%s,%s,%s,%s]: %s', name, db, col, _id, e)
             raise gen.Return(False)
@@ -54,19 +64,25 @@ class MongoClient(object):
     def delete_sync(self, name, db, col, _id):
         client = self.get_client(name)
         try:
-            client[db][col].remove({'_id': ObjectId(_id)})
+            from tornado.ioloop import IOLoop
+            IOLoop.current().run_sync(
+                lambda: client[db][col].delete_one({'_id': ObjectId(_id)}))
         except Exception as e:
             self.logger.exception(e)
+            return False
+        return True
 
     @gen.coroutine
-    def read_fail(self):
-        res = None
-        for name in DBS:
+    def read_fail(self, db, col):
+        for name in list(DBS):
             client = self.get_client(name)
+            res = None
             try:
-                res = yield client['sfail']['coll_0'].find_and_modify({}, remove=True)
-                if res is not None:
-                    res['_id'] = str(res['_id'])
+                res = yield client[db][col].find_one_and_delete({})
             except Exception as e:
                 self.logger.exception(e)
-        raise gen.Return(res)
+                continue
+            if res is not None:
+                res['_id'] = str(res['_id'])
+                raise gen.Return(res)
+        raise gen.Return(None)
