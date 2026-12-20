@@ -7,6 +7,7 @@ import decimal
 import json
 import logging
 import time
+import uuid
 
 LOG = logging.getLogger(__name__)
 INSTALLED_ENCODER = set()
@@ -33,25 +34,28 @@ def magic_encoder(o):
         yield o.__json__()
 
 
-class DecimalHack(float):
-    def __init__(self, value):
-        super(DecimalHack, self).__init__()
-        self._value = value
-
-    def __repr__(self):
-        return self._value.to_eng_string()
-
-
 @registry
 def decimal_encoder(o):
     if isinstance(o, decimal.Decimal):
-        yield DecimalHack(o)
+        yield format(o, 'f')
 
 
 @registry
 def set_encoder(o):
-    if isinstance(o, set):
+    if isinstance(o, (set, frozenset)):
         yield list(o)
+
+
+@registry
+def timedelta_encoder(o):
+    if isinstance(o, datetime.timedelta):
+        yield str(o)
+
+
+@registry
+def uuid_encoder(o):
+    if isinstance(o, uuid.UUID):
+        yield str(o)
 
 
 @registry
@@ -69,9 +73,11 @@ class JsonEncoder(json.JSONEncoder):
         return super(JsonEncoder, self).default(o)
 
 
-def json_encode(data, *args, **kwargs):
+def json_encode(data, **kwargs):
     start = time.time()
-    content = json.dumps(data, cls=JsonEncoder, ensure_ascii=False, *args, **kwargs)
+    kwargs.setdefault('cls', JsonEncoder)
+    kwargs.setdefault('ensure_ascii', False)
+    content = json.dumps(data, **kwargs)
     time_cost = (time.time() - start) * 1000
     LOG.debug('json encode cost %.3f ms' % time_cost)
     return content

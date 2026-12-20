@@ -1,11 +1,20 @@
 import random
 import string
 
+try:
+    from secrets import choice as _choice
+except ImportError:  # Python 2.7
+    _choice = random.SystemRandom().choice
+
 CHARS = string.ascii_letters + string.digits
 
 
-def random_string(length=5):
-    return ''.join([random.choice(CHARS) for _ in range(length)])
+def random_string(length=5, chars=CHARS):
+    if not isinstance(length, int) or length < 0:
+        raise ValueError('length must be a non-negative integer')
+    if not chars:
+        raise ValueError('chars must not be empty')
+    return ''.join(_choice(chars) for _ in range(length))
 
 
 WORDS = [

@@ -1,3 +1,5 @@
+# -*- coding: utf-8 -*-
+
 """
 - 驼峰式命名法 CamelCase
   - 小驼峰式命名法 lower Camel case
@@ -5,25 +7,25 @@
 - 下划线命名法 UnderLineCase
 """
 
-import logging
+import re
 
-LOG = logging.getLogger(__name__)
+import six
+
+_FIRST_BOUNDARY = re.compile('(.)([A-Z][a-z]+)')
+_SECOND_BOUNDARY = re.compile('([a-z0-9])([A-Z])')
 
 
 def camel2underline(name):
-    try:
-        return name[0].lower() + (''.join((c if c.islower() else '_' + c.lower()) for c in name[1:]))
-    except Exception as error:
-        LOG.warning('underline2camel error: %s', error)
-        return name
+    if not isinstance(name, six.string_types):
+        raise TypeError('name must be a string, got %r' % (type(name),))
+    first = _FIRST_BOUNDARY.sub(r'\1_\2', name)
+    return _SECOND_BOUNDARY.sub(r'\1_\2', first).lower()
 
 
 def underline2camel(name):
-    try:
-        return ''.join(word.capitalize() for word in name.split('_'))
-    except Exception as error:
-        LOG.warning('underline2camel error: %s', error)
-        return name
+    if not isinstance(name, six.string_types):
+        raise TypeError('name must be a string, got %r' % (type(name),))
+    return ''.join(word.capitalize() for word in name.split('_'))
 
 
 def __test():

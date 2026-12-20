@@ -2,18 +2,26 @@
 
 from __future__ import absolute_import, print_function
 
-from decimal import Decimal
+from decimal import Decimal, ROUND_HALF_UP, localcontext
 
 
 def change_rate(price_after, price_before, percent=True):
-    change = Decimal(price_after) - Decimal(price_before)
+    before = Decimal(price_before)
+    if before == 0:
+        raise ZeroDivisionError('price_before must not be zero')
+    change = Decimal(price_after) - before
     if percent:
         change *= 100
-    return change / Decimal(price_before)
+    return change / before
 
 
 def decimal_align(a, places=8):
-    return Decimal(a).quantize(Decimal('0.%s1' % ('0' * (places - 1))))
+    if places < 0:
+        raise ValueError('places must not be negative')
+    value = Decimal(a)
+    with localcontext() as ctx:
+        ctx.prec = max(len(value.as_tuple().digits), 1) + abs(value.as_tuple().exponent) + places + 2
+        return value.quantize(Decimal(1).scaleb(-places), rounding=ROUND_HALF_UP)
 
 
 def __test():

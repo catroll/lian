@@ -19,6 +19,25 @@ a tag in this repository.
   matches the Python 2.7 and 3.x classifiers; `MANIFEST.in` keeps
   `requirements.txt` in the sdist so the wheel can build from it.
 - `.gitignore` no longer hides new files under `lian/lib/`.
+- `utils/time.py`: `get_time_ten_min_align` accepts minute 0 and keeps an
+  exact ten-minute slot instead of moving it back one slot.
+- `utils/words.py`: `int2ordinal` gives 11, 12 and 13 the `th` suffix.
+- `utils/json_encoder.py`: `Decimal` values keep their full precision as
+  strings, `frozenset`, `timedelta` and `UUID` are encoded, and
+  `json_encode` takes keyword options only instead of an unusable `*args`.
+- `utils/naming.py`: consecutive capitals become one word
+  (`HTTPServer` -> `http_server`), and non-string input raises `TypeError`
+  instead of being returned unchanged.
+- `utils/array.py`: `permutation` and `permutation_unique` delegate to
+  `itertools.permutations` and `itertools.combinations`.
+- `utils/b62.py`: negative integers raise `ValueError`, leading zero bytes
+  survive a round trip, and the removed `time.clock` call is gone.
+- `utils/compute.py`: `change_rate` raises a clear `ZeroDivisionError`;
+  `decimal_align` sets its precision and rounds half up explicitly.
+- `utils/random_string.py`: uses `secrets` (or `SystemRandom` on Python 2)
+  and accepts a `chars` argument.
+- `constant.py`: `in` and `is_valid` work on constant classes through a
+  metaclass.
 - The SSH tests read their host and credentials from `LIAN_TEST_SSH_*`
   instead of a hard-coded password, and skip when no host is configured.
 

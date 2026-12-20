@@ -2,6 +2,8 @@
 
 from __future__ import absolute_import, print_function
 
+import itertools
+
 
 def combinations(*iterables):
     result = [[]]
@@ -11,10 +13,7 @@ def combinations(*iterables):
 
 
 def permutation(iterable, r=2):
-    result = [[]]
-    for _ in range(r):
-        result = [x + [y] for x in result for y in iterable]
-    return result
+    return [list(item) for item in itertools.permutations(iterable, r)]
 
 
 def permutation_unique(iterable, r=3):
@@ -22,23 +21,7 @@ def permutation_unique(iterable, r=3):
 
     [0, 1, 2] => [[0, 1], [0, 2], [1, 2]]
     """
-    # result = []
-    # for i, item_a in enumerate(iterable):
-    #     for item_b in iterable[i + 1:]:
-    #         result.append([item_a, item_b])
-    right_index = len(iterable) - r + 1
-    result = [[(i, index)] for index, i in enumerate(iterable)][:right_index]
-    for i1 in range(r - 1):
-        # _result = []
-        # for x in result:
-        #     print([i[0] for i in x])
-        #     for i2, y in enumerate(iterable[x[-1][1] + 1:right_index + i1 + 1]):
-        #         print('+', y)
-        #         _result.append(x + [(y, x[-1][1] + 1 + i2)])
-        # print('=' * 30)
-        # result = _result
-        result = [x + [(y, x[-1][1] + 1 + i2)] for x in result for i2, y in enumerate(iterable[x[-1][1] + 1:right_index + i1 + 1])]
-    return [[j[0] for j in i] for i in result]
+    return [list(item) for item in itertools.combinations(iterable, r)]
 
 
 def __test():

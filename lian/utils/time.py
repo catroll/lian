@@ -25,12 +25,9 @@ def time_str_simplified(dt=None):
 def get_time_ten_min_align(t=None):
     if not t:
         t = datetime.datetime.now()
-    assert isinstance(t, datetime.datetime) and 0 < t.minute < 60
+    assert isinstance(t, datetime.datetime)
     # 将分钟定位到 00 10 20 30 40 50
-    for i in range(0, 60, 10):
-        if t.minute > i + 10:
-            continue
-        return t.replace(minute=i, second=0, microsecond=0)
+    return t.replace(minute=(t.minute // 10) * 10, second=0, microsecond=0)
 
 
 def get_timestamp(keep_int=False):

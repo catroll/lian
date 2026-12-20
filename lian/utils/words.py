@@ -5,7 +5,11 @@ from __future__ import absolute_import, print_function
 
 def int2ordinal(num):
     assert isinstance(num, int) and num > 0
-    return '%d%s' % (num, {1: 'st', 2: 'nd', 3: 'rd'}.get(num % 10, 'th'))
+    if 10 <= num % 100 <= 20:
+        suffix = 'th'
+    else:
+        suffix = {1: 'st', 2: 'nd', 3: 'rd'}.get(num % 10, 'th')
+    return '%d%s' % (num, suffix)
 
 
 def __test_int2ordinal():
