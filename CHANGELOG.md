@@ -7,7 +7,18 @@ a tag in this repository.
 
 ## [Unreleased]
 
-_Nothing yet._
+### lian2
+
+#### Added
+
+- Optional `crypto`, `docs` and `image` extras. Core `lian2.crypto` provides
+  HMAC, constant-time comparison, secure tokens and SHA-256 helpers using
+  the standard library; the `crypto` extra wraps Fernet encryption and
+  Scrypt password hashing, `docs` wraps Word, Excel and PDF read/write
+  libraries, and `image` wraps Pillow resize/thumbnail/convert operations.
+  `make check` installs no extra and skips the extras tests; `make
+  test-extras` runs them. Library evaluation and the security/cost review
+  are in `docs/extras.md`.
 
 ## [0.2.0] - 2026-12-21
 

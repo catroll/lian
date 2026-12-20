@@ -26,7 +26,8 @@ under formatting changes, and its Python 2.7 compatible style is deliberate.
 | --- | --- |
 | `make install` | `uv sync`: creates `.venv` with both packages and the dev tools; safe to repeat |
 | `make test` | both test trees, each with its own pytest configuration |
-| `make check` | format check, lint, type check and tests: what CI runs |
+| `make check` | format check, lint, type check and tests without optional extras: what CI runs first |
+| `make test-extras` | install the `extras` group and run the `lian2` optional-extra tests |
 | `make build` | `lian2` wheel and sdist into `dist/lian2/`, `lian` wheel and sdist into `dist/lian/` |
 | `make clean` | build output and caches; `.venv` is kept |
 
@@ -78,9 +79,10 @@ in this repository.
 
 ## CI
 
-GitHub Actions runs `make check` on Python 3.12, 3.13 and 3.14 for every push
-to `master` and every pull request (`.github/workflows/ci.yml`), with MySQL,
-Redis and MongoDB as service containers. The workflow only exists on GitHub;
+GitHub Actions runs `make check` and then `make test-extras` on Python 3.12,
+3.13 and 3.14 for every push to `master` and every pull request
+(`.github/workflows/ci.yml`), with MySQL, Redis and MongoDB as service
+containers. The first step stays free of optional extras. The workflow only exists on GitHub;
 the other remote serves the repository without running it.
 
 ## Commits and releases

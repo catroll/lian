@@ -5,7 +5,7 @@
 
 UV ?= uv
 
-.PHONY: help install build test test-lian test-lian2 format format-check lint \
+.PHONY: help install build test test-lian test-lian2 test-extras format format-check lint \
 	vet check clean
 
 help: ## Show this help, one line per target
@@ -25,6 +25,10 @@ test-lian: install ## Run the tests of the legacy package
 
 test-lian2: install ## Run the tests of lian2
 	$(UV) run --no-sync pytest -c lian2/pyproject.toml lian2/tests
+
+test-extras: ## Install the optional extras and run their tests
+	$(UV) sync --group extras
+	$(UV) run --no-sync pytest -c lian2/pyproject.toml lian2/tests/extras
 
 format: install ## Format lian2 with ruff
 	$(UV) run --no-sync ruff format lian2

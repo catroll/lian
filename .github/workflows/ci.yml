@@ -63,3 +63,4 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
       - run: make check
+      - run: make test-extras
