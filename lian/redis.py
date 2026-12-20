@@ -11,10 +11,26 @@ import redis
 REDIS_HOST = 'localhost'
 REDIS_PORT = 6379
 REDIS_DB = '0'
-REDIS_CACHE_PERIOD = 60 * 5
+REDIS_CACHE_PERIOD = None
 
 __all__ = 'Redis',
 LOG = logging.getLogger(__name__)
+
+_POP_HASH_SCRIPT = """
+local keys = redis.call('HKEYS', KEYS[1])
+if #keys == 0 then
+    return nil
+end
+local value = redis.call('HGET', KEYS[1], keys[1])
+redis.call('HDEL', KEYS[1], keys[1])
+return value
+"""
+
+
+def _to_text(value):
+    if isinstance(value, bytes):
+        return value.decode('utf-8')
+    return value
 
 
 class StrictRedisWrapper(redis.StrictRedis):
@@ -25,31 +41,37 @@ class StrictRedisWrapper(redis.StrictRedis):
         finally:
             time_cost = (time.time() - start_time) * 1000
             if time_cost > 50:
-                LOG.warning('redis slow: %s, cost: %f', args, time_cost)
+                command = args[0] if args else ''
+                LOG.warning('redis slow: %s, cost: %f', command, time_cost)
 
 
 class Redis(object):
     _instance_lock = threading.Lock()
 
     def __init__(self, host=REDIS_HOST, port=REDIS_PORT, db=REDIS_DB,
-                 decode_responses=True, cache_period=REDIS_CACHE_PERIOD):
-        self.redis = StrictRedisWrapper(host=host, port=port, db=db, decode_responses=decode_responses)
-        self.pipe = self.redis.pipeline()
+                 decode_responses=True, cache_period=REDIS_CACHE_PERIOD, **kwargs):
+        self.redis = StrictRedisWrapper(
+            host=host, port=port, db=db, decode_responses=decode_responses, **kwargs)
         self.cache_period = cache_period
 
     @staticmethod
-    def instance():
-        if not hasattr(Redis, '_instance'):
+    def instance(*args, **kwargs):
+        if getattr(Redis, '_instance', None) is None:
             with Redis._instance_lock:
-                if not hasattr(Redis, '_instance'):
-                    Redis._instance = Redis()
+                if getattr(Redis, '_instance', None) is None:
+                    Redis._instance = Redis(*args, **kwargs)
         return Redis._instance
+
+    def __getattr__(self, name):
+        redis_obj = self.__dict__.get('redis')
+        if redis_obj is None:
+            raise AttributeError(name)
+        return getattr(redis_obj, name)
 
     def get(self, key):
         return self.redis.get(key)
 
     def lrange(self, name, start, end):
-        # return self.redis.(name,key)
         return self.redis.lrange(name, start, end)
 
     def delete(self, key):
@@ -58,14 +80,17 @@ class Redis(object):
     def set(self, key, value, seconds=None):
         if seconds is None:
             seconds = self.cache_period
-        self.redis.set(key, value, seconds)
+        if seconds is None:
+            return self.redis.set(key, value)
+        return self.redis.set(key, value, ex=seconds)
 
     def set_no_expire(self, key, value):
-        self.redis.set(key, value)
+        return self.redis.set(key, value)
 
-    def set_list(self, key, value, seconds=None):
+    def set_list(self, key, value, seconds=None, first_push=True):
         pipe = self.redis.pipeline()
-        pipe.delete(key)
+        if first_push:
+            pipe.delete(key)
         for item in value:
             pipe.rpush(key, item)
         if seconds:
@@ -75,7 +100,7 @@ class Redis(object):
 
     def get_list(self, key):
         res = self.redis.lrange(key, 0, -1)
-        return [i.decode('utf-8') for i in res] if res else []
+        return [_to_text(i) for i in res] if res else []
 
     def push(self, key, value):
         pipe = self.redis.pipeline()
@@ -84,19 +109,23 @@ class Redis(object):
         pipe.reset()
 
     def hpop(self, name):
-        keys = self.redis.hkeys(name)
-        if len(keys) > 0:
-            val = self.redis.hget(name, keys[0])
-            self.redis.hdel(name, keys[0])
-            if val:
-                return val.decode('utf-8')
-        return None
+        value = self.redis.eval(_POP_HASH_SCRIPT, 1, name)
+        if value is None:
+            return None
+        return _to_text(value)
 
     def hset(self, name, key, value):
         self.redis.hset(name, key, value)
 
     def keys(self, name):
-        return self.redis.scan(cursor=0, match=name, count=1000)[1]
+        cursor = 0
+        result = []
+        while True:
+            cursor, batch = self.redis.scan(cursor=cursor, match=name, count=1000)
+            result.extend(batch)
+            if int(cursor) == 0:
+                break
+        return result
 
     def mget(self, keys, *args):
         return self.redis.mget(keys, *args)
@@ -107,9 +136,10 @@ class Redis(object):
     def gets(self, keys, as_list=False):
         if isinstance(keys, str):
             keys = self.keys(keys)
+        pipe = self.redis.pipeline()
         for key in keys:
             if as_list:
-                self.pipe.lrange(key, 0, -1)
+                pipe.lrange(key, 0, -1)
             else:
-                self.pipe.get(key)
-        return self.pipe.execute()
+                pipe.get(key)
+        return pipe.execute()

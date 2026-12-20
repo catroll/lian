@@ -55,6 +55,12 @@ a tag in this repository.
   statements, `insert(mode='insert-ignore')` and `insert_many(ignore=True)`
   are available, and `transaction()` runs several statements on one
   connection with commit or rollback.
+- Redis: `get_list()` and `hpop()` no longer decode already-decoded values;
+  `keys()` follows every `SCAN` page, `gets()` uses a local pipeline,
+  `hpop()` pops atomically, `instance()` takes connection arguments and
+  `set()` no longer expires keys by default. Connection keywords pass
+  through, unknown commands are forwarded, and `set_list()` accepts
+  `first_push=False`.
 - The SSH tests read their host and credentials from `LIAN_TEST_SSH_*`
   instead of a hard-coded password, and skip when no host is configured.
 
