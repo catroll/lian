@@ -11,10 +11,26 @@
 from __future__ import absolute_import, print_function
 
 import logging
+import re
+
 import six
 import pymysql
 
 LOG = logging.getLogger(__name__)
+
+RE_IDENTIFIER = re.compile('^[A-Za-z_][A-Za-z0-9_]*$')
+
+
+def validate_identifier(name):
+    if not isinstance(name, six.string_types):
+        raise TypeError('identifier must be a string, got %r' % (type(name),))
+    if not RE_IDENTIFIER.match(name):
+        raise ValueError('invalid identifier: %r' % (name,))
+    return name
+
+
+def escaped_identifier(name):
+    return validate_identifier(name)
 
 
 def escaped_str(_str):
@@ -26,8 +42,17 @@ def escaped_var(_var):
     return pymysql.converters.escape_item(_var, 'utf-8')
 
 
+def escaped_like(_str):
+    if not isinstance(_str, six.string_types):
+        raise TypeError('value must be a string, got %r' % (type(_str),))
+    escaped = _str.replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_')
+    return escaped_str(escaped)
+
+
 class SQLNode(object):
     def __init__(self, key, value):
+        if not isinstance(key, six.string_types):
+            raise TypeError('condition key must be a string, got %r' % (type(key),))
         self.key_orig = key
         if value is None:
             self.key = key
@@ -53,11 +78,11 @@ class SQLNode(object):
 
     @property
     def escaped_key(self):
-        return escaped_str(self.key)
+        return escaped_identifier(self.key)
 
     @property
     def escaped_value_str(self):
-        return escaped_str(self.value)
+        return escaped_like(self.value)
 
     def _exp_nq(self):
         return "`%s` != %s" % (self.escaped_key, self.escaped_value)
@@ -93,7 +118,10 @@ class SQLNode(object):
         return '`%s` >= %s' % (self.escaped_key, self.escaped_value)
 
     def _exp_in(self):
-        return '`%s` IN %s' % (self.escaped_key, self.escaped_value)
+        values = list(self.value)
+        if not values:
+            return '`%s` IN (NULL)' % (self.escaped_key,)
+        return '`%s` IN (%s)' % (self.escaped_key, ', '.join([escaped_var(v) for v in values]))
 
     def _exp_is_null(self):
         return '`%s` IS %sNULL' % (self.escaped_key, '' if self.value else 'NOT ')
@@ -127,7 +155,6 @@ class SQLNodeTree(object):
 
 
 def make_tree(conditions, logger=LOG):
-    logger.debug('make_tree: %r', conditions)
     if not conditions:
         return SQLNodeTree([])
 

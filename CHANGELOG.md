@@ -38,6 +38,23 @@ a tag in this repository.
   and accepts a `chars` argument.
 - `constant.py`: `in` and `is_valid` work on constant classes through a
   metaclass.
+- ORM: the pool no longer tracks leases by `id(conn)` or releases from a
+  wrapper destructor; acquire waits with a timeout and connect retries are
+  bounded. Connections are created lazily, and `release()` is locked and
+  idempotent.
+- ORM: `execute()` commits by default and both execution and context exit
+  roll back on errors; exceptions from `_execute` now reach the caller.
+- ORM: `IN` filters work with PyMySQL 1.2, `LIKE` wildcards are escaped,
+  and identifiers (condition keys, fields, order_by, group_by, update
+  fields, table and database names) are validated.
+- ORM: `update()` and `delete()` reject an empty condition, `OFFSET`
+  without `LIMIT` emits a valid query, `find()` runs one query and honours
+  `raw_sql`, slow SQL is reported above one second, and SQL text with
+  literal values is no longer logged.
+- ORM: `execute()` and `query()` accept `args` for parameterized
+  statements, `insert(mode='insert-ignore')` and `insert_many(ignore=True)`
+  are available, and `transaction()` runs several statements on one
+  connection with commit or rollback.
 - The SSH tests read their host and credentials from `LIAN_TEST_SSH_*`
   instead of a hard-coded password, and skip when no host is configured.
 

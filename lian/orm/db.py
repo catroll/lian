@@ -27,13 +27,16 @@ import time
 import uuid
 
 import pymysql
-from six.moves.queue import Queue
 
 from lian.orm import statement
 from lian.utils.naming import camel2underline
 
 DEFAULT_DB = 'default'
 DEFAULT_CONNECTIONS = 5
+DEFAULT_ACQUIRE_TIMEOUT = 30
+DEFAULT_CONNECT_RETRIES = 3
+DEFAULT_CONNECT_RETRY_INTERVAL = 0.5
+SLOW_SQL_SECONDS = 1
 DEFAULT_CONFIG = {
     'host': 'localhost',
     'user': 'root',
@@ -44,6 +47,10 @@ DEFAULT_CONFIG = {
 LOGGER_NAME = 'lian.orm.db'
 LOG = logging.getLogger(LOGGER_NAME)
 VALID_DB_PARAMS = inspect.getargs(pymysql.connections.Connection.__init__.__code__).args[1:]
+
+
+class PoolTimeout(Exception):
+    pass
 
 
 class PooledConnection(object):
@@ -57,16 +64,12 @@ class PooledConnection(object):
 
     def close(self):
         if self._connection is not None:
-            if self._pool.is_connection_using(self._connection, self._db_label):
-                self._pool.release(self._connection, self._db_label)
+            self._pool.release(self._connection, self._db_label)
             self._connection = None
 
     def __getattr__(self, name):
         # All other members are the same.
         return getattr(self._connection, name)
-
-    def __del__(self):
-        self.close()
 
 
 def init(config):
@@ -76,6 +79,7 @@ def init(config):
 class ConnectionPool(object):
     """连接池"""
     _instance_lock = threading.Lock()
+    _instance = None
 
     _config = {}
     _config_grouped = {}
@@ -94,6 +98,7 @@ class ConnectionPool(object):
         for db_label, db_config in config.items():
             assert isinstance(db_label, str)
             assert isinstance(db_config, dict)
+            db_config = dict(db_config)
             if db_config.get('disabled', False):
                 cls.logger.info('%s: disabled', db_label)
                 continue
@@ -120,6 +125,16 @@ class ConnectionPool(object):
             raise Exception('ConnectionPool need initialize')
 
     @classmethod
+    def reset(cls):
+        instance = getattr(cls, '_instance', None)
+        if instance is not None:
+            instance.close_all()
+        cls._instance = None
+        cls._config = {}
+        cls._config_grouped = {}
+        cls.default_db = DEFAULT_DB
+
+    @classmethod
     def real_db(cls, db_label=None):
         if not db_label or db_label == DEFAULT_DB:
             db_label = cls.default_db
@@ -140,70 +155,93 @@ class ConnectionPool(object):
     def get_logger(self, db_label=None):
         return self._loggers.get(self.real_db(db_label), self.logger)
 
-    def get_queue(self, db_label=None):
-        return self._queues[self.real_db(db_label)]
-
-    def get_queue_using(self, db_label=None):
-        return self._queues_using[self.real_db(db_label)]
-
     def __init__(self):
         self.ensure_inited()
         self.logger.info('init')
 
-        self._queues = {}
-        self._queues_using = {}
+        self._condition = threading.Condition(threading.RLock())
+        self._idle = {}
+        self._using = {}
+        self._building = {}
+        self._max = {}
         self._loggers = {}
 
         for db_label in self._config:
             db_config = self.get_config(db_label)
 
-            logger = db_config.pop('Logger', None)
-            logger = logger or logging.getLogger('%s:%s' % (LOGGER_NAME, db_label))
+            logger = db_config.get('Logger') or logging.getLogger('%s:%s' % (LOGGER_NAME, db_label))
             assert isinstance(logger, logging.Logger), 'param logger of db config error: %r' % logger
             self._loggers[db_label] = logger
 
-            _max_connections = db_config.pop('MaxConnections', DEFAULT_CONNECTIONS)
+            _max_connections = db_config.get('MaxConnections', DEFAULT_CONNECTIONS)
             assert isinstance(_max_connections, int) and _max_connections > 0
 
-            self._queues[db_label] = Queue(_max_connections)  # create the queue
-            self._queues_using[db_label] = []
+            self._idle[db_label] = []
+            self._using[db_label] = []
+            self._building[db_label] = 0
+            self._max[db_label] = _max_connections
 
-            self.build_connection(db_label)  # build a connection
+    def close_all(self):
+        if not hasattr(self, '_condition'):
+            return
+        with self._condition:
+            for connections in self._idle.values():
+                for conn in connections:
+                    try:
+                        conn.close()
+                    except Exception:
+                        pass
+                del connections[:]
 
     def get_queue_status(self, db_label):
         db_label = self.real_db(db_label)
-        q = self.get_queue(db_label)
-        q_using = self.get_queue_using(db_label)
-        return 'queue of %s size: %s + %s / %s' % (db_label, q.qsize(), len(q_using), q.maxsize)
+        with self._condition:
+            return 'queue of %s size: %s + %s + %s / %s' % (
+                db_label, len(self._idle[db_label]), len(self._using[db_label]),
+                self._building[db_label], self._max[db_label])
 
-    def is_connection_using(self, conn, db_label):
-        logger = self.get_logger(db_label)
+    def _remove_identity(self, connections, target):
+        for index, conn in enumerate(connections):
+            if conn is target:
+                del connections[index]
+                return True
+        return False
+
+    def is_connection_using(self, conn, db_label=None):
         if db_label is None:
-            return any((self.is_connection_using(conn, db_label) for db_label in self._config))
+            return any((self.is_connection_using(conn, label) for label in self._config))
         db_label = self.real_db(db_label)
-        id_conn = id(conn)
-        q_using = self.get_queue_using(db_label)
-        logger.debug('is_connection_using(%s): %r in %r', db_label, id_conn, q_using)
-        return id_conn in q_using
+        with self._condition:
+            return any((item is conn for item in self._using[db_label]))
 
     def build_connection(self, db_label):
+        """Pre-create one connection if the pool has room for it."""
         logger = self.get_logger(db_label)
         db_label = self.real_db(db_label)
-        q = self.get_queue(db_label)
-        q_using = self.get_queue_using(db_label)
-        if q.qsize() + len(q_using) >= q.maxsize:
-            return
-        logger.debug('build connection at %s', db_label)
-        conn = self.connect(db_label)
-        q.put(conn)
+        with self._condition:
+            total = len(self._idle[db_label]) + len(self._using[db_label]) + self._building[db_label]
+            if total >= self._max[db_label]:
+                return
+            self._building[db_label] += 1
+        try:
+            conn = self.connect(db_label)
+        except Exception:
+            with self._condition:
+                self._building[db_label] -= 1
+                self._condition.notify_all()
+            raise
+        with self._condition:
+            self._building[db_label] -= 1
+            self._idle[db_label].append(conn)
+            self._condition.notify_all()
         logger.debug('after build connection, %s', self.get_queue_status(db_label))
 
     @classmethod
     def instance(cls):
         cls.ensure_inited()
-        if not hasattr(cls, '_instance'):
+        if getattr(cls, '_instance', None) is None:
             with cls._instance_lock:
-                if not hasattr(cls, '_instance'):
+                if getattr(cls, '_instance', None) is None:
                     cls._instance = cls()
         return cls._instance
 
@@ -220,76 +258,103 @@ class ConnectionPool(object):
             _config['password'] = '*' * 6
         logger.debug('connecting database: %r', _config)
 
-        while True:
+        retries = config.get('ConnectRetries', DEFAULT_CONNECT_RETRIES)
+        if not isinstance(retries, int) or retries < 1:
+            retries = 1
+        interval = config.get('ConnectRetryInterval', DEFAULT_CONNECT_RETRY_INTERVAL)
+        last_error = None
+        for attempt in range(1, retries + 1):
             try:
                 params = {k: v for k, v in config.items() if k in VALID_DB_PARAMS}
                 conn = pymysql.connect(**params)
                 logger.debug('ping...')
                 conn.ping()
-                break
+                logger.info('database connected')
+                return conn
             except Exception as e:
-                logger.exception('connect failed: %s, retrying...', e)
-                time.sleep(1)
+                last_error = e
+                logger.warning('connect failed (attempt %s/%s): %s', attempt, retries, e)
+                if attempt < retries:
+                    time.sleep(interval * (2 ** (attempt - 1)))
+        raise last_error
 
-        logger.info('database connected')
-        return conn
-
-    def acquire(self, db_label):
+    def acquire(self, db_label, timeout=None):
         logger = self.get_logger(db_label)
         self.ensure_inited()
 
         db_label = self.real_db(db_label)
-        q = self.get_queue(db_label)
-        q_using = self.get_queue_using(db_label)
+        if timeout is None:
+            timeout = self.get_config(db_label).get('AcquireTimeout', DEFAULT_ACQUIRE_TIMEOUT)
+        deadline = None if timeout is None else time.time() + timeout
         logger.debug('acquire connection at %s', db_label)
-        if q.empty():
-            self.build_connection(db_label)
 
         while True:
-            conn = q.get()
-            conn_error = False
+            conn = None
+            reserve = False
+            with self._condition:
+                while True:
+                    if self._idle[db_label]:
+                        conn = self._idle[db_label].pop()
+                        self._using[db_label].append(conn)
+                        break
+                    total = len(self._using[db_label]) + self._building[db_label]
+                    if total < self._max[db_label]:
+                        self._building[db_label] += 1
+                        reserve = True
+                        break
+                    if deadline is not None:
+                        remaining = deadline - time.time()
+                        if remaining <= 0:
+                            raise PoolTimeout('no connection available for %s' % db_label)
+                        self._condition.wait(remaining)
+                    else:
+                        self._condition.wait()
+
+            if reserve:
+                try:
+                    new_conn = self.connect(db_label)
+                except Exception:
+                    with self._condition:
+                        self._building[db_label] -= 1
+                        self._condition.notify_all()
+                    raise
+                with self._condition:
+                    self._building[db_label] -= 1
+                    self._using[db_label].append(new_conn)
+                    self._condition.notify_all()
+                logger.debug('after acquire connection, %s', self.get_queue_status(db_label))
+                return new_conn
+
             try:
                 logger.debug('ping...')
                 conn.ping()
-                break
             except Exception as e:
-                logger.exception(e)
-                conn_error = True
-
-            if conn_error:
-                logger.warning('Connection error, try to close it...')
+                logger.warning('connection error, discarding it: %s', e)
                 try:
                     conn.close()
-                except Exception as conn_close_error:
-                    logger.exception(conn_close_error)
-                self.build_connection(db_label)
-
-        q_using.append(id(conn))
-        logger.debug('after acquire connection, %s', self.get_queue_status(db_label))
-        return conn
+                except Exception as close_error:
+                    logger.debug('close failed: %s', close_error)
+                with self._condition:
+                    self._remove_identity(self._using[db_label], conn)
+                    self._condition.notify_all()
+                continue
+            logger.debug('after acquire connection, %s', self.get_queue_status(db_label))
+            return conn
 
     def release(self, conn, db_label):
         logger = self.get_logger(db_label)
-        # import traceback
-        # logger.debug('TraceBack:\n' + (''.join(traceback.format_stack())))
-
         self.ensure_inited()
 
         db_label = self.real_db(db_label)
-        id_conn = id(conn)
-
-        q = self.get_queue(db_label)
-        q_using = self.get_queue_using(db_label)
-
-        if not self.is_connection_using(conn, db_label):
-            logger.warning('The connection #%d is not using, ignore release... (using connections: %r)',
-                           id_conn, q_using)
-            return
-
-        logger.debug('release connection %d at %s', id_conn, db_label)
-        q.put(conn)
-        q_using.remove(id_conn)
+        with self._condition:
+            using = self._using[db_label]
+            if not self._remove_identity(using, conn):
+                logger.warning('The connection is not in use, ignore release... (using: %d)', len(using))
+                return False
+            self._idle[db_label].append(conn)
+            self._condition.notify_all()
         logger.debug('after release connection, %s', self.get_queue_status(db_label))
+        return True
 
 
 class ConnectionContext:
@@ -302,17 +367,53 @@ class ConnectionContext:
         self.connection = pool.acquire(self.db_label)
         return PooledConnection(pool, self.db_label, self.connection)
 
-    def __exit__(self, *args):
-        """args: type, value, trace"""
+    def __exit__(self, exc_type, exc_value, traceback):
         pool = ConnectionPool.instance()
-        if pool.is_connection_using(self.connection, self.db_label):
+        if self.connection is not None:
+            if exc_type is not None:
+                try:
+                    self.connection.rollback()
+                except Exception:
+                    pool.get_logger(self.db_label).exception('rollback failed')
             pool.release(self.connection, self.db_label)
+            self.connection = None
+        return False
 
 
-def _execute(sql, need_return=False, auto_commit=False, db_label=None):
+class TransactionContext:
+    """Run several statements on one connection and commit or roll back."""
+
+    def __init__(self, db_label=None):
+        self.db_label = db_label
+        self.connection = None
+        self.pool = None
+
+    def __enter__(self):
+        self.pool = ConnectionPool.instance()
+        self.connection = self.pool.acquire(self.db_label)
+        return self.connection
+
+    def __exit__(self, exc_type, exc_value, traceback):
+        try:
+            if exc_type is None:
+                self.connection.commit()
+            else:
+                self.connection.rollback()
+        finally:
+            self.pool.release(self.connection, self.db_label)
+            self.connection = None
+        return False
+
+
+def transaction(db_label=None):
+    return TransactionContext(db_label)
+
+
+def _execute(sql, args=None, need_return=False, auto_commit=True, db_label=None):
     """Execute SQL
 
     :param sql:
+    :param args: optional parameters for a parameterized statement
     :param need_return:
     :param auto_commit:
     :param db_label:
@@ -321,14 +422,14 @@ def _execute(sql, need_return=False, auto_commit=False, db_label=None):
     with ConnectionContext(db_label) as conn:
         query_uuid = uuid.uuid1()
         conn.logger.debug('[%s] db %s: sql execute start...', query_uuid, db_label)
-        conn.logger.debug('[%s] db %s: %s', query_uuid, db_label, sql)
         cur = None
         started_at = time.time()
         try:
             cur = conn.cursor()
-            rowcount = cur.execute(sql)
-            if auto_commit:
-                conn.commit()
+            if args is None:
+                rowcount = cur.execute(sql)
+            else:
+                rowcount = cur.execute(sql, args)
 
             if need_return:
                 result = {'rows': cur.fetchall()}
@@ -341,13 +442,21 @@ def _execute(sql, need_return=False, auto_commit=False, db_label=None):
                 'description': cur.description,
                 'lastrowid': cur.lastrowid,
             })
-            # conn.logger.debug('[%s] %r', query_uuid, result)
+            if auto_commit:
+                conn.commit()
+            else:
+                conn.rollback()
             return result
         except Exception as e:
+            try:
+                conn.rollback()
+            except Exception:
+                conn.logger.exception('[%s] db_label %s: rollback failed', query_uuid, db_label)
             conn.logger.exception('[%s] db_label %s: %s', query_uuid, db_label, e)
+            raise
         finally:
             time_cost = time.time() - started_at
-            if time_cost > 100:
+            if time_cost > SLOW_SQL_SECONDS:
                 conn.logger.warning('[%s] slow sql, cost: %f', query_uuid, time_cost)
             else:
                 conn.logger.debug('[%s] cost: %f', query_uuid, time_cost)
@@ -357,12 +466,12 @@ def _execute(sql, need_return=False, auto_commit=False, db_label=None):
             conn.logger.debug('[%s] db_label %s: sql execute over...', query_uuid, db_label)
 
 
-def execute(sql, auto_commit=False, db_label=None):
-    return _execute(sql, need_return=False, auto_commit=auto_commit, db_label=db_label)
+def execute(sql, args=None, auto_commit=True, db_label=None):
+    return _execute(sql, args=args, need_return=False, auto_commit=auto_commit, db_label=db_label)
 
 
-def query(sql, auto_commit=True, db_label=None):
-    return _execute(sql, need_return=True, auto_commit=auto_commit, db_label=db_label)
+def query(sql, args=None, auto_commit=True, db_label=None):
+    return _execute(sql, args=args, need_return=True, auto_commit=auto_commit, db_label=db_label)
 
 
 class ObjectNotFound(Exception):
@@ -416,11 +525,8 @@ class BASE(object):
         return result['rows'] if result else []
 
     def find(self, fields=None, conditions=None, offset=None, order_by=None, raw_sql=None):
-        count = self.count(conditions=conditions)
-        if count == 0:
-            return None
         rows = self.select(fields, conditions, limit=1, offset=offset, order_by=order_by, raw_sql=raw_sql)
-        return rows[0]
+        return rows[0] if rows else None
 
     def insert(self, values, fields=None, mode='insert',
                update=None,  # mode = update
@@ -432,40 +538,27 @@ class BASE(object):
         if not flag:
             flag = {'table': self.table_name, 'action': 'insert'}
         db_label = self.strategy(flag)
-        logger = self.get_logger(db_label)
         sql = self.sql.insert(values, fields=fields, mode=mode, update=update, conditions=conditions)
         result = execute(sql, auto_commit=True, db_label=db_label)
-        if not result:
-            logger.warning('insert return %s: %s', result, sql)
-            return None
         return self.get(result['lastrowid']) if refetch else result['lastrowid']
 
-    def insert_many(self, fields, values_list, update_fields=None, flag=None):
+    def insert_many(self, fields, values_list, update_fields=None, ignore=False, flag=None):
         if not fields:
             fields = self.__fields__
         if not flag:
             flag = {'table': self.table_name, 'action': 'insert'}
         db_label = self.strategy(flag)
         logger = self.get_logger(db_label)
-        sql = self.sql.insert_many(fields, values_list, update_fields)
+        sql = self.sql.insert_many(fields, values_list, update_fields, ignore=ignore)
         result = execute(sql, auto_commit=True, db_label=db_label)
-        if not result:
-            logger.warning('insert return %s: %s', result, sql)
-            return None
-
-        # {
-        #     'rows': None,
-        #     'conn': <lian.orm.db.PooledConnection object at 0x7fae315a17f0>,
-        #     'rowcount': 500,
-        #     'description': None,
-        #     'lastrowid': 316613
-        # }
         excepted_rows = len(values_list)
         if result['rowcount'] != excepted_rows:
             logger.warning('insert %s rows (excepted: %s)', result['rowcount'], excepted_rows)
         return result
 
     def update(self, values, conditions=None, flag=None):
+        if not conditions:
+            raise ValueError('update requires conditions')
         if not flag:
             flag = {'table': self.table_name, 'action': 'update'}
         db_label = self.strategy(flag)
@@ -482,6 +575,8 @@ class BASE(object):
         return result['rows'][0]['COUNT(1)'] if result else 0
 
     def delete(self, conditions=None, flag=None):
+        if not conditions:
+            raise ValueError('delete requires conditions')
         if not flag:
             flag = {'table': self.table_name, 'action': 'delete'}
         db_label = self.strategy(flag)
