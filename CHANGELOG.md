@@ -79,7 +79,8 @@ a tag in this repository.
   longer imports a top-level `settings` module or reads plaintext
   passwords from `connection.json` (use `LIAN_DEPLOY_PASSWORD` or a
   per-host variant).
-
+- Daemon: a stale pid file no longer blocks startup, and `stop()` verifies
+  that the pid belongs to this program before sending SIGTERM.
 - The SSH tests read their host and credentials from `LIAN_TEST_SSH_*`
   instead of a hard-coded password, and skip when no host is configured.
 
