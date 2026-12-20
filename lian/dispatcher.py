@@ -43,10 +43,13 @@ PyDispatcher License:
     OF THE POSSIBILITY OF SUCH DAMAGE.
 """
 
+import sys
 import threading
 import weakref
 
 import six
+
+from lian.utils.inspect import func_accepts_kwargs
 
 if six.PY2:
     from lian.weakref_backports import WeakMethod

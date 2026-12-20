@@ -88,6 +88,8 @@ a tag in this repository.
 - `utils/tornado_validation.py`: defines its own missing-argument sentinel,
   uses `six.string_types`, inherits from `object` and initialises
   `errors` when it is `None`.
+- `dispatcher.py`: imports `sys` and `func_accepts_kwargs`, so `DEBUG =
+  True` reports a receiver without `**kwargs` as a `ValueError`.
 - The SSH tests read their host and credentials from `LIAN_TEST_SSH_*`
   instead of a hard-coded password, and skip when no host is configured.
 
