@@ -1,0 +1,2 @@
+include README.rst README.md requirements.txt LICENSE NOTICE THIRD_PARTY_NOTICES.md
+recursive-include licenses *
