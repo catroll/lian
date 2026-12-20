@@ -70,6 +70,16 @@ a tag in this repository.
   bounds its local queue, keeps connection state per instance, clears
   handles in `close()`, propagates reconnect errors and backs off with
   throttled logging.
+- SSH: private keys load through `paramiko.PKey.from_path` (RSA, ECDSA and
+  other types), host keys are verified against `known_hosts`, remote paths
+  are shell-quoted, `upload()`/`download()` propagate errors, and
+  `execute()` sleeps instead of spinning while draining output.
+- Deploy tooling: `--ignore-dirs` and `--ignore-files` now also filter
+  uploads, missing files raise instead of calling `exit()`, the tool no
+  longer imports a top-level `settings` module or reads plaintext
+  passwords from `connection.json` (use `LIAN_DEPLOY_PASSWORD` or a
+  per-host variant).
+
 - The SSH tests read their host and credentials from `LIAN_TEST_SSH_*`
   instead of a hard-coded password, and skip when no host is configured.
 

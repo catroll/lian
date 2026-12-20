@@ -3,23 +3,30 @@
 import logging
 import os
 import re
+import subprocess
 import time
 from collections import OrderedDict
+
+try:
+    from shlex import quote as shell_quote
+except ImportError:  # Python 2.7
+    from pipes import quote as shell_quote
 
 LOG = logging.getLogger(__name__)
 
 
 def md5sum_command(directory='.', find_type='f', match='', not_match=''):
-    return ' '.join([i for i in [
-        'find', directory,
-        ('-type %s' % find_type) if find_type else '',
-
-        '-regextype posix-extended' if match or not_match else '',
-        ('-regex %s' % match) if match else '',
-        ('! -regex "%s"' % not_match) if not_match else '',
-
-        """-print0 | xargs -0 md5sum | awk '{printf "%-50s %s\\n", $2, $1}' | sort"""
-    ] if i])
+    parts = ['find', shell_quote(directory)]
+    if find_type:
+        parts.append('-type %s' % shell_quote(find_type))
+    if match or not_match:
+        parts.append('-regextype posix-extended')
+    if match:
+        parts.append('-regex %s' % shell_quote(match))
+    if not_match:
+        parts.append('! -regex %s' % shell_quote(not_match))
+    parts.append("""-print0 | xargs -0 md5sum | awk '{printf "%-50s %s\\n", $2, $1}' | sort""")
+    return ' '.join(parts)
 
 
 def check_sum(chain, local_path, remote_path, *md5sum_args, **md5sum_kwargs):
@@ -29,18 +36,23 @@ def check_sum(chain, local_path, remote_path, *md5sum_args, **md5sum_kwargs):
     # ---------- get md5sum ----------
 
     # locally
-    command = 'cd ' + local_path + '; ' + cmd_md5sum
-    LOG.info('local command: %s', command)
-    content = os.popen(command).read()
+    LOG.info('local command: %s (cwd=%s)', cmd_md5sum, local_path)
+    process = subprocess.Popen(cmd_md5sum, shell=True, cwd=local_path,
+                               stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    out, err = process.communicate()
+    if isinstance(out, bytes):
+        out = out.decode('utf-8')
+    content = out
     with open('/tmp/%s.a.txt' % title, 'w') as _file:
         _file.write(content)
     local_sums = OrderedDict((_file, _sum) for _file, _sum in [line.split() for line in content.splitlines()])
 
     # remotely
-    command = 'cd ' + remote_path + '; ' + cmd_md5sum
-    LOG.info('remote command: %s', command)
-    code, out, err = chain.execute('cd ' + remote_path + '; ' + cmd_md5sum, buff_size=1024000)
-    out = out.decode('utf-8')
+    remote_command = 'cd %s; %s' % (shell_quote(remote_path), cmd_md5sum)
+    LOG.info('remote command: %s', remote_command)
+    code, out, err = chain.execute(remote_command, buff_size=1024000)
+    if isinstance(out, bytes):
+        out = out.decode('utf-8')
     with open('/tmp/%s.b.txt' % title, 'w') as _file:
         _file.write(out)
     remote_sums = OrderedDict((_file, _sum) for _file, _sum in [line.split() for line in out.splitlines()])
@@ -60,7 +72,6 @@ def check_sum(chain, local_path, remote_path, *md5sum_args, **md5sum_kwargs):
             is_synced = False
             LOG.info(u'🐍 [DIFF] ' + _file)
             continue
-        # LOG.info('[SAME] ' + _file + ' ignore it')
 
     for _file in remote_sums:
         if _file not in local_sums:
@@ -80,6 +91,7 @@ def sftp_download(chain, files_will_transferred):
             chain.use().download(remote_path, local_path)
         except Exception as error:
             LOG.warning(error)
+            raise
 
 
 def download_files(chain, local_path, remote_path, files=None):
@@ -121,10 +133,11 @@ def upload_files(chain, local_path, remote_path, files=None, ignore_patterns=Non
     for path in files:
         fullpath = os.path.join(local_path, path)
         if not os.path.exists(fullpath):
-            LOG.error('The file need uploaded not found: %s', fullpath)
-            exit()
+            raise IOError('The file need uploaded not found: %s' % fullpath)
 
         if os.path.isfile(fullpath):
+            if re_ignore and re_ignore.search(fullpath):
+                continue
             move_tasks.append((fullpath, os.path.join(remote_path, path)))
             continue
 
@@ -170,7 +183,7 @@ def main(chain, local_path, remote_path, action='check',
         md5sum_kwargs: like: directory='.', find_type='f', match='', not_match=''
     """
     if action not in ACTIONS:
-        return
+        raise ValueError('invalid action: %r' % (action,))
 
     def _file_sync():
         file_sync(chain, local_path, remote_path, files_upload, ignore_patterns, files_download)
