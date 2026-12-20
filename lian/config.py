@@ -152,8 +152,8 @@ class DefaultConfigFileParser(ConfigFileParser):
             if not line or line[0] in ["#", ";", "["] or line.startswith("---"):
                 continue
             white_space = "\\s*"
-            key = "(?P<key>[^:=;#\s]+?)"
-            value = white_space + "[:=\s]" + white_space + "(?P<value>.+?)"
+            key = r"(?P<key>[^:=;#\s]+?)"
+            value = white_space + r"[:=\s]" + white_space + "(?P<value>.+?)"
             comment = white_space + "(?P<comment>\\s[;#].*)?"
 
             key_only_match = re.match("^" + key + comment + "$", line)
@@ -440,7 +440,7 @@ class ArgumentParser(argparse.ArgumentParser):
             value = env_vars[key]
             # Make list-string into list.
             if action.nargs or isinstance(action, argparse._AppendAction):
-                element_capture = re.match('\[(.*)\]', value)
+                element_capture = re.match(r'\[(.*)\]', value)
                 if element_capture:
                     value = [val.strip() for val in element_capture.group(1).split(',') if val.strip()]
             env_var_args += self.convert_item_to_command_line_arg(
@@ -945,13 +945,17 @@ def simplify(config_files, arguments, debug=False):
     Returns:
 
     """
-    assert isinstance(config_files, list)
-    assert isinstance(arguments, list)
+    assert isinstance(config_files, list), 'config_files must be a list: %r' % (config_files,)
+    assert isinstance(arguments, list), 'arguments must be a list: %r' % (arguments,)
     p = ArgParser(default_config_files=config_files)
     for argument in arguments:
-        assert isinstance(argument, tuple)
+        assert isinstance(argument, tuple), 'argument must be a tuple: %r' % (argument,)
+        assert len(argument) == 2, 'argument must be (args, kwargs): %r' % (argument,)
         args, kwargs = argument
-        assert isinstance(args, tuple) and isinstance(kwargs, dict)
+        if isinstance(args, six.string_types):
+            args = (args,)
+        assert isinstance(args, tuple), 'args must be a tuple or string: %r' % (argument,)
+        assert isinstance(kwargs, dict), 'kwargs must be a dict: %r' % (argument,)
         p.add_argument(*args, **kwargs)
 
     options = p.parse_args()

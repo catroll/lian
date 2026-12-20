@@ -90,6 +90,9 @@ a tag in this repository.
   `errors` when it is `None`.
 - `dispatcher.py`: imports `sys` and `func_accepts_kwargs`, so `DEBUG =
   True` reports a receiver without `**kwargs` as a `ValueError`.
+- `config.py`: invalid escape sequences in string literals are gone, and
+  `simplify` assertions name the offending argument, accept a string as
+  `args` and check that each entry has two items.
 - The SSH tests read their host and credentials from `LIAN_TEST_SSH_*`
   instead of a hard-coded password, and skip when no host is configured.
 
