@@ -118,5 +118,13 @@ a tag in this repository.
 
 - Package skeleton: `lian2/pyproject.toml`, `lian2/src/lian2`, its own test
   tree, built with `uv_build`, Python 3.12 or newer, no dependencies.
+- Core helpers ported from `lian` and fixed: Chinese numerals with negative
+  numbers and `十` for 10, timezone-aware time helpers with corrected
+  ten-minute alignment, ordinal suffixes, CamelCase/underline conversion,
+  base62 with leading-zero-safe bytes, lossless JSON encoding for
+  `Decimal`/sets/`timedelta`/`UUID`, arithmetic helpers with explicit
+  rounding, file checksums (SHA-256 default, MD5 documented as non-security)
+  and secrets-based random strings with configurable characters. Each module
+  has doctests and pytest coverage.
 
 [Unreleased]: https://github.com/catroll/lian/compare/legacy-2019...HEAD
