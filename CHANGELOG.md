@@ -65,6 +65,11 @@ a tag in this repository.
   `delete()`/`delete_sync()` use `delete_one`, `read_fail(db, col)` takes
   the names and returns the first document, and monitoring registration is
   idempotent with an `unregister()`.
+- MQ: the producer no longer publishes heartbeat messages to the business
+  queue, uses the AMQP heartbeat, runs a daemon thread with `shut_down()`,
+  bounds its local queue, keeps connection state per instance, clears
+  handles in `close()`, propagates reconnect errors and backs off with
+  throttled logging.
 - The SSH tests read their host and credentials from `LIAN_TEST_SSH_*`
   instead of a hard-coded password, and skip when no host is configured.
 
