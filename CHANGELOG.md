@@ -7,6 +7,10 @@ a tag in this repository.
 
 ## [Unreleased]
 
+_Nothing yet._
+
+## [0.0.4] - 2026-12-21
+
 ### lian
 
 #### Fixed
@@ -112,6 +116,8 @@ a tag in this repository.
   checking and a GitHub Actions workflow; see `docs/operations.md`.
 - The state before these changes is frozen in the tag `legacy-2019`.
 
+## [0.1.0] - 2026-12-21
+
 ### lian2
 
 #### Added
@@ -127,4 +133,6 @@ a tag in this repository.
   and secrets-based random strings with configurable characters. Each module
   has doctests and pytest coverage.
 
-[Unreleased]: https://github.com/catroll/lian/compare/legacy-2019...HEAD
+[Unreleased]: https://github.com/catroll/lian/compare/v0.1.0...HEAD
+[0.0.4]: https://github.com/catroll/lian/releases/tag/v0.0.4
+[0.1.0]: https://github.com/catroll/lian/releases/tag/v0.1.0
