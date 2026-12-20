@@ -60,8 +60,8 @@ def clean_dbs():
     mongo.DBS.update(saved)
 
 
-def run_sync(coro):
-    return IOLoop.current().run_sync(lambda: coro)
+def run_sync(factory):
+    return IOLoop.current().run_sync(factory)
 
 
 def test_get_client_caches_and_sets_timeouts(monkeypatch):
@@ -91,14 +91,14 @@ def test_delete_uses_delete_one():
     collection = FakeCollection()
     mongo.DBS['main'] = {'args': (), 'kwargs': {}, '_conn': FakeClient({'db': {'col': collection}})}
     oid = str(ObjectId())
-    assert run_sync(mongo.MongoClient().delete('main', 'db', 'col', oid)) is True
+    assert run_sync(lambda: mongo.MongoClient().delete('main', 'db', 'col', oid)) is True
     assert collection.delete_filters == [{'_id': ObjectId(oid)}]
 
 
 def test_delete_returns_false_on_error():
     collection = FakeCollection(fail=True)
     mongo.DBS['main'] = {'args': (), 'kwargs': {}, '_conn': FakeClient({'db': {'col': collection}})}
-    assert run_sync(mongo.MongoClient().delete('main', 'db', 'col', str(ObjectId()))) is False
+    assert run_sync(lambda: mongo.MongoClient().delete('main', 'db', 'col', str(ObjectId()))) is False
 
 
 def test_delete_sync_uses_delete_one():
@@ -116,7 +116,7 @@ def test_read_fail_returns_first_document_and_does_not_overwrite():
     second = FakeCollection(doc={'_id': oid2, 'which': 2})
     mongo.DBS['first'] = {'args': (), 'kwargs': {}, '_conn': FakeClient({'db': {'col': first}})}
     mongo.DBS['second'] = {'args': (), 'kwargs': {}, '_conn': FakeClient({'db': {'col': second}})}
-    result = run_sync(mongo.MongoClient().read_fail('db', 'col'))
+    result = run_sync(lambda: mongo.MongoClient().read_fail('db', 'col'))
     assert result == {'_id': str(oid1), 'which': 1}
     assert first.find_calls == 1
     assert second.find_calls == 0
@@ -125,10 +125,10 @@ def test_read_fail_returns_first_document_and_does_not_overwrite():
 def test_read_fail_uses_passed_collection_names():
     collection = FakeCollection(doc=None)
     mongo.DBS['main'] = {'args': (), 'kwargs': {}, '_conn': FakeClient({'other': {'thing': collection}})}
-    assert run_sync(mongo.MongoClient().read_fail('other', 'thing')) is None
+    assert run_sync(lambda: mongo.MongoClient().read_fail('other', 'thing')) is None
     assert collection.find_calls == 1
 
 
 def test_ping():
     mongo.DBS['main'] = {'args': (), 'kwargs': {}, '_conn': FakeClient({})}
-    assert run_sync(mongo.MongoClient().ping('main')) is True
+    assert run_sync(lambda: mongo.MongoClient().ping('main')) is True
