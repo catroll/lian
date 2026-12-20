@@ -1,6 +1,6 @@
 [project]
 name = "lian2"
-version = "0.1.0"
+version = "0.2.0"
 description = "Small dependency-free Python helpers, written from scratch with the standard library first"
 authors = [{ name = "catroll" }]
 requires-python = ">=3.12"
