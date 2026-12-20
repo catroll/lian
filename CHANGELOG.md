@@ -17,6 +17,12 @@ a tag in this repository.
   thread-safe `ttl_cache`, `compose` and `curry`. Docstrings state the
   standard-library coverage and the reference library; the coverage table
   is in `docs/lian2.md`.
+- String helpers (`slugify`, `truncate`, `bytes2human`, snake/kebab/title
+  case) and date/time helpers (`parse_datetime`, `to_timezone`,
+  `relative_time`, `get_weekday`/`get_monday`/`get_sunday`, week and
+  yesterday helpers, `get_time_str`). All time functions are
+  timezone-aware and accept an explicit `tz`; `get_weekday` handles a
+  `None` date before validating its type.
 ## [0.0.4] - 2026-12-21
 
 ### lian

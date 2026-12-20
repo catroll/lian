@@ -28,3 +28,11 @@ A GitHub search for lodash-like Python libraries also surfaced `pydash`;
 none of these are imported. The TTL cache was rewritten because the tasks
 copy relied on a time-slice hash plus `sleep(0.1)` and a dead `cache`
 branch.
+| `strings.slugify` | `unicodedata` + `str.isalnum`; no direct stdlib slugifier | `boltons.strutils.slugify` |
+| `strings.truncate` | `textwrap.shorten` for word-aware truncation | character-based helper |
+| `strings.bytes2human` | none | `boltons.strutils.bytes2human` |
+| `strings.to_snake_case` / `to_kebab_case` / `to_title_case` | `str.lower`/`str.title` split words incompletely | `boltons.strutils.camel2underscore`, `pydash.kebab_case` |
+| `time.parse_datetime` | `datetime.fromisoformat`; `strptime` for custom formats | `dateutil.parser.parse` |
+| `time.to_timezone` | `datetime.astimezone`, `zoneinfo.ZoneInfo` | `dateutil.tz` |
+| `time.relative_time` | none | `dateutil.relativedelta` (fixed-length approximation) |
+| `time.get_weekday` / `get_monday` / `get_sunday` / `last_week` / `current_week` / `get_yesterday` / `get_time_str` | `datetime`, `timedelta` | functions added in the vendored tasks copy; naive defaults fixed |

@@ -5,7 +5,7 @@ Two Python helper libraries live in this repository.
 | Package | What it is | Status |
 | --- | --- | --- |
 | `lian` | The 2018 personal toolkit: an ORM over MySQL, Redis/Mongo/MQ wrappers, SSH deployment helpers, a daemon, vendored modules and a handful of utility functions. | Maintained only for bug fixes; it keeps its Python 2/3 compatible style and its original layout. |
-| `lian2` | A new dependency-free library of small helpers, written from scratch for Python 3.12 and newer. Graphics, document and optional cryptographic helpers are planned as optional extras. | Implemented: core helpers (Chinese numerals, time, ordinals, naming, base62, JSON encoding, arithmetic, hashing, random strings) plus iterators, nested data, `retry`, `ttl_cache`, `compose` and `curry`. String/text helpers and optional extras are planned. |
+| `lian2` | A new dependency-free library of small helpers, written from scratch for Python 3.12 and newer. Graphics, document and optional cryptographic helpers are planned as optional extras. | Implemented: core helpers (Chinese numerals, time, ordinals, naming, base62, JSON encoding, arithmetic, hashing, random strings), string/text helpers, iterators, nested data, `retry`, `ttl_cache`, `compose` and `curry`. Optional extras are planned. |
 
 `lian` and `lian2` share the repository but not their API: `lian2` does not aim to be
 compatible with the `lian` published on PyPI. Neither package is published to
