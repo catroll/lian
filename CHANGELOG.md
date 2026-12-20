@@ -7,8 +7,16 @@ a tag in this repository.
 
 ## [Unreleased]
 
-_Nothing yet._
+### lian2
 
+#### Added
+
+- Iterator helpers (`chunked`, `flatten`, `unique`, `group_by`,
+  `partition`, `sliding_window`), nested data helpers (`get_in`, `set_in`,
+  `update_in`, `merge`), `retry` with backoff and jitter, a bounded
+  thread-safe `ttl_cache`, `compose` and `curry`. Docstrings state the
+  standard-library coverage and the reference library; the coverage table
+  is in `docs/lian2.md`.
 ## [0.0.4] - 2026-12-21
 
 ### lian
