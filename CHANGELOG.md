@@ -81,6 +81,13 @@ a tag in this repository.
   per-host variant).
 - Daemon: a stale pid file no longer blocks startup, and `stop()` verifies
   that the pid belongs to this program before sending SIGTERM.
+- `utils/thread_context.py`: no longer imports the removed
+  `tornado.stack_context`; `global_context` is a plain context manager,
+  the metaclass works on Python 3 and `ThreadContext.set(**data)` replaces
+  the current thread's context.
+- `utils/tornado_validation.py`: defines its own missing-argument sentinel,
+  uses `six.string_types`, inherits from `object` and initialises
+  `errors` when it is `None`.
 - The SSH tests read their host and credentials from `LIAN_TEST_SSH_*`
   instead of a hard-coded password, and skip when no host is configured.
 

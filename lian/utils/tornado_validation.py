@@ -6,6 +6,10 @@
 import datetime
 import re
 
+import six
+
+_ARG_DEFAULT = object()
+
 TRUE_VALUES = ['1', 'true', 'yes', 'on']
 FALSE_VALUES = ['0', 'false', 'no', 'off']
 
@@ -15,7 +19,7 @@ DEFAULT_TIME_FORMAT = '%H:%M:%S'
 DEFAULT_DATETIME_FORMAT = '%s %s' % (DEFAULT_DATE_FORMAT, DEFAULT_TIME_FORMAT)
 
 
-class ValidationMixin:
+class ValidationMixin(object):
     errors = None
 
     MSG_DEFAULT = u'is not valid'
@@ -43,13 +47,17 @@ class ValidationMixin:
         return self.errors.get(self._get_arg_name(arg_name, name), None)
 
     def valid(self, arg_name, validator=None, help=None, name=None, required=True, default=NoDefaultValue, **kwargs):
-        value = self.get_argument(arg_name)
-        if value == self._ARG_DEFAULT and default != NoDefaultValue:
-            return default
+        value = self.get_argument(arg_name, default=_ARG_DEFAULT)
+        if value is _ARG_DEFAULT:
+            if default != NoDefaultValue:
+                return default
+            if not required:
+                return None
+            value = ''
 
-        assert isinstance(value, (str, unicode)), 'HTTP Request Parameter should be a string type'
+        assert isinstance(value, six.string_types), 'HTTP Request Parameter should be a string type'
 
-        if not hasattr(self, 'errors'):
+        if getattr(self, 'errors', None) is None:
             self.errors = {}
         if not required and not validator:
             return value
@@ -91,7 +99,7 @@ class ValidationMixin:
                     value = validator(value)
                 except ValueError:
                     self._help(help, name, ValidationMixin.MSG_DEFAULT)
-        elif isinstance(validator, str):
+        elif isinstance(validator, six.string_types):
             value2 = self.get_argument(validator, None)
             if value2 is not None:
                 if value != value2:

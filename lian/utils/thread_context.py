@@ -1,28 +1,28 @@
 # -*- coding: utf-8 -*-
 
 """
-https://gist.github.com/simon-weber/7755289
+Thread-local context.
+
+The original implementation depended on tornado.stack_context, which was
+removed in Tornado 6.2. This version keeps the same context-manager API and
+adds ThreadContext.set() for replacing the current thread's data at once.
 """
 
-import functools
 import threading
 
-import tornado.stack_context
+import six
 
 
 def global_context(**kwargs):
-    return tornado.stack_context.StackContext(functools.partial(ThreadContext, **kwargs))
+    return ThreadContext(**kwargs)
 
 
 class ThreadContextMetaclass(type):
     _state = threading.local()
-    _state.data = {}
 
     @property
     def data(cls):
-        if not hasattr(cls._state, 'data'):
-            return {}
-        return cls._state.data
+        return getattr(cls._state, 'data', {})
 
     def get(cls, item, default=None):
         return cls.data.get(item, default)
@@ -30,16 +30,18 @@ class ThreadContextMetaclass(type):
     def __getitem__(cls, item):
         return cls.data[item]
 
+    def set(cls, **data):
+        cls._state.data = data
 
-class ThreadContext(object):
-    __metaclass__ = ThreadContextMetaclass
 
+class ThreadContext(six.with_metaclass(ThreadContextMetaclass, object)):
     def __init__(self, **data):
         self._data = data
 
     def __enter__(self):
         self._prev_data = self.__class__.data
         self.__class__._state.data = self._data
+        return self
 
     def __exit__(self, *exc):
         self.__class__._state.data = self._prev_data
@@ -48,37 +50,3 @@ class ThreadContext(object):
 
 
 __all__ = 'ThreadContext', 'global_context',
-
-
-def __test():
-    """
-    for i in {1..100}; do curl -s http://localhost:8888/; echo; done;
-    ab -c 100 -n 10000 http://localhost:8888/
-    """
-
-    import tornado.web
-    import tornado.ioloop
-    import tornado.stack_context
-
-    class RequestContextHandler(tornado.web.RequestHandler):
-        def _execute(self, transforms, *args, **kwargs):
-            global_data = {'request': self.request}
-            with global_context(**global_data):
-                super(RequestContextHandler, self)._execute(transforms, *args, **kwargs)
-
-    class MainHandler(RequestContextHandler):
-        def get(self):
-            self.write('Hello, %s' % ThreadContext['request'].remote_ip)
-
-    def make_app():
-        return tornado.web.Application([
-            (r'/', MainHandler),
-        ])
-
-    app = make_app()
-    app.listen(8888)
-    tornado.ioloop.IOLoop.current().start()
-
-
-if __name__ == '__main__':
-    __test()
