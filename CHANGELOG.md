@@ -7,7 +7,14 @@ a tag in this repository.
 
 ## [Unreleased]
 
-_Nothing yet._
+### lian2
+
+#### Added
+
+- `lian2.singleton`: thread-safe lazy singleton wrapper with `@singleton` /
+  `Singleton(cls)`, `instance()`, `reset_instance()`, class attribute
+  delegation and `isinstance` support. It replaces the non-thread-safe
+  `.instance()` implementation in lian.
 
 ## [0.4.0] - 2026-12-21
 

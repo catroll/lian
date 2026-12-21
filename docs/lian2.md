@@ -36,3 +36,4 @@ branch.
 | `time.to_timezone` | `datetime.astimezone`, `zoneinfo.ZoneInfo` | `dateutil.tz` |
 | `time.relative_time` | none | `dateutil.relativedelta` (fixed-length approximation) |
 | `time.get_weekday` / `get_monday` / `get_sunday` / `last_week` / `current_week` / `get_yesterday` / `get_time_str` | `datetime`, `timedelta` | functions added in the vendored tasks copy; naive defaults fixed |
+| `singleton.singleton` / `Singleton` | no stdlib singleton; module-level instance or `functools.cache` factory cover common cases | rewritten from lian `singleton.py`; thread-safe lazy wrapper |
