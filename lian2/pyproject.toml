@@ -25,10 +25,11 @@ build-backend = "uv_build"
 testpaths = ["tests"]
 addopts = "-ra"
 
-# ruff 0.17.8 for lint and formatting, with its defaults: the line length and
-# rule selection are what `uv init` generates and what a reader expects.
+# ruff 0.17.8 is the linter for lian2. Formatting is done by black (-S -l 160)
+# and imports by isort (--py 39 --profile black); line-length matches black.
 [tool.ruff]
 target-version = "py312"
+line-length = 160
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM"]

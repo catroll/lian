@@ -25,16 +25,12 @@ def hmac_hex(key: str | bytes, message: str | bytes, algorithm: str = "sha256") 
         key = key.encode("utf-8")
     if isinstance(message, str):
         message = message.encode("utf-8")
-    if not isinstance(key, (bytes, bytearray)) or not isinstance(
-        message, (bytes, bytearray)
-    ):
+    if not isinstance(key, (bytes, bytearray)) or not isinstance(message, (bytes, bytearray)):
         raise TypeError("key and message must be str or bytes")
     return hmac.new(bytes(key), bytes(message), algorithm).hexdigest()
 
 
-def verify_hmac(
-    key: str | bytes, message: str | bytes, signature: str, algorithm: str = "sha256"
-) -> bool:
+def verify_hmac(key: str | bytes, message: str | bytes, signature: str, algorithm: str = "sha256") -> bool:
     """Compare an HMAC signature in constant time."""
     expected = hmac_hex(key, message, algorithm=algorithm)
     return hmac.compare_digest(expected, signature)
@@ -45,9 +41,7 @@ def secure_compare(left: str | bytes, right: str | bytes) -> bool:
     if isinstance(left, str) and isinstance(right, str):
         left = left.encode("utf-8")
         right = right.encode("utf-8")
-    if not isinstance(left, (bytes, bytearray)) or not isinstance(
-        right, (bytes, bytearray)
-    ):
+    if not isinstance(left, (bytes, bytearray)) or not isinstance(right, (bytes, bytearray)):
         raise TypeError("left and right must both be str or both be bytes")
     return hmac.compare_digest(bytes(left), bytes(right))
 

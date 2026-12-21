@@ -1,0 +1,6 @@
+# The legacy package keeps its metadata in setup.py; this file only selects
+# the setuptools build backend so `uv build lian` and `python -m build lian`
+# use the same PEP 517 path as lian2.
+[build-system]
+requires = ["setuptools>=40.8.0"]
+build-backend = "setuptools.build_meta"

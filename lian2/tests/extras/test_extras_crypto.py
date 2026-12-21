@@ -26,10 +26,7 @@ def test_password_hash_and_verify():
     assert crypto.verify_password("correct horse", encoded) is True
     assert crypto.verify_password("wrong", encoded) is False
     assert crypto.verify_password("correct horse", "not-a-hash") is False
-    assert (
-        crypto.verify_password("correct horse", "scrypt$999999999$8$1$AAAA$AAAA")
-        is False
-    )
+    assert crypto.verify_password("correct horse", "scrypt$999999999$8$1$AAAA$AAAA") is False
     assert crypto.hash_password("correct horse") != encoded
 
 

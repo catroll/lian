@@ -21,9 +21,7 @@ def _attach_tz(dt: datetime, tz: tzinfo) -> datetime:
     return dt
 
 
-def time_str(
-    dt: datetime | None = None, fmt: str | None = None, tz: tzinfo = UTC
-) -> str:
+def time_str(dt: datetime | None = None, fmt: str | None = None, tz: tzinfo = UTC) -> str:
     """Format a datetime, defaulting to now in UTC.
 
     >>> time_str(datetime(2026, 12, 21, 10, 0, 5, tzinfo=UTC), '%Y-%m-%d %H:%M:%S')
@@ -112,9 +110,7 @@ def date_str(dt: datetime | date, tz: tzinfo = UTC) -> str:
     return dt.strftime("%Y/%m/%d")
 
 
-def str2datetime(
-    text: str, fmt: str = "%Y-%m-%d %H:%M:%S", tz: tzinfo = UTC
-) -> datetime:
+def str2datetime(text: str, fmt: str = "%Y-%m-%d %H:%M:%S", tz: tzinfo = UTC) -> datetime:
     """Parse a datetime string and return an aware datetime.
 
     A naive parsed value is attached to ``tz``. ``python-dateutil``'s
@@ -185,11 +181,7 @@ def get_weekday(
     forward or back. A ``None`` value uses today in ``tz``; the check for
     ``None`` happens before type validation so the default works.
     """
-    if (
-        not isinstance(weekday, int)
-        or isinstance(weekday, bool)
-        or not 0 <= weekday <= 6
-    ):
+    if not isinstance(weekday, int) or isinstance(weekday, bool) or not 0 <= weekday <= 6:
         raise ValueError("weekday must be between 0 and 6")
     if not isinstance(offset, int) or isinstance(offset, bool):
         raise TypeError("offset must be an integer")
@@ -220,9 +212,7 @@ def get_sunday(
     return get_weekday(dt, offset=offset, weekday=6, return_date=return_date, tz=tz)
 
 
-def last_week(
-    dt: datetime | date | None = None, tz: tzinfo = UTC
-) -> tuple[datetime, datetime]:
+def last_week(dt: datetime | date | None = None, tz: tzinfo = UTC) -> tuple[datetime, datetime]:
     """Return (Monday, Sunday) of the previous week as midnight datetimes."""
     base_date, base_tz = _week_base(dt, tz)
     previous = base_date - timedelta(days=7)
@@ -232,9 +222,7 @@ def last_week(
     return monday, sunday
 
 
-def current_week(
-    dt: datetime | date | None = None, tz: tzinfo = UTC
-) -> tuple[datetime, datetime]:
+def current_week(dt: datetime | date | None = None, tz: tzinfo = UTC) -> tuple[datetime, datetime]:
     """Return (Monday, Sunday) of the current week as midnight datetimes."""
     base_date, base_tz = _week_base(dt, tz)
     monday = get_weekday(base_date, weekday=0, tz=base_tz)

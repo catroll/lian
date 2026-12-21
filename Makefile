@@ -16,7 +16,7 @@ install: ## Create .venv with both packages and the dev tools (idempotent)
 
 build: install ## Build lian2 and the legacy lian distribution into dist/
 	$(UV) build --package lian2 --out-dir dist/lian2
-	$(UV) run --no-sync python -m build --outdir dist/lian .
+	$(UV) build lian --out-dir dist/lian
 
 test: test-lian test-lian2 ## Run the tests of both packages
 
@@ -30,11 +30,15 @@ test-extras: ## Install the optional extras and run their tests
 	$(UV) sync --group extras
 	$(UV) run --no-sync pytest -c lian2/pyproject.toml lian2/tests/extras
 
-format: install ## Format lian2 with ruff
-	$(UV) run --no-sync ruff format lian2
+format: install ## Format both packages with isort and black
+	$(UV) run --no-sync isort --py 27 --profile black --skip env --skip venv --skip .venv lian
+	$(UV) run --no-sync isort --py 39 --profile black --skip env --skip venv --skip .venv lian2
+	$(UV) run --no-sync black -S -l 160 --extend-exclude '/env/' --extend-exclude '/venv/' --extend-exclude '/.venv/' ./
 
-format-check: install ## Fail when lian2 is not formatted
-	$(UV) run --no-sync ruff format --check lian2
+format-check: install ## Fail when either package is not formatted
+	$(UV) run --no-sync isort --py 27 --profile black --skip env --skip venv --skip .venv --check-only lian
+	$(UV) run --no-sync isort --py 39 --profile black --skip env --skip venv --skip .venv --check-only lian2
+	$(UV) run --no-sync black --check -S -l 160 --extend-exclude '/env/' --extend-exclude '/venv/' --extend-exclude '/.venv/' ./
 
 lint: install ## Lint lian2 with ruff
 	$(UV) run --no-sync ruff check lian2
@@ -45,5 +49,5 @@ vet: install ## Type-check lian2 with ty
 check: format-check lint vet test ## Run what CI runs: format, lint, types, tests
 
 clean: ## Remove build output and caches; .venv is kept
-	rm -rf dist build lian2/dist lian.egg-info .pytest_cache .ruff_cache
+	rm -rf dist build lian2/dist lian/build lian/dist lian.egg-info lian/src/lian.egg-info .pytest_cache .ruff_cache
 	find . -name __pycache__ -type d -not -path './.venv/*' -prune -exec rm -rf {} +

@@ -66,16 +66,10 @@ def hash_password(password: str, *, n: int = 2**14, r: int = 8, p: int = 1) -> s
     """
     if not isinstance(password, str):
         raise TypeError("password must be a string")
-    if (
-        not 1 < n <= _SCRYPT_MAX_N
-        or not 1 <= r <= _SCRYPT_MAX_R
-        or not 1 <= p <= _SCRYPT_MAX_P
-    ):
+    if not 1 < n <= _SCRYPT_MAX_N or not 1 <= r <= _SCRYPT_MAX_R or not 1 <= p <= _SCRYPT_MAX_P:
         raise ValueError("invalid scrypt parameters")
     salt = os.urandom(16)
-    digest = Scrypt(salt=salt, length=32, n=n, r=r, p=p).derive(
-        password.encode("utf-8")
-    )
+    digest = Scrypt(salt=salt, length=32, n=n, r=r, p=p).derive(password.encode("utf-8"))
     return f"scrypt${n}${r}${p}${_encode_part(salt)}${_encode_part(digest)}"
 
 
@@ -96,18 +90,12 @@ def verify_password(password: str, encoded: str) -> bool:
         expected = _decode_part(parts[5])
     except (ValueError, TypeError):
         return False
-    if (
-        not 1 < n <= _SCRYPT_MAX_N
-        or not 1 <= r <= _SCRYPT_MAX_R
-        or not 1 <= p <= _SCRYPT_MAX_P
-    ):
+    if not 1 < n <= _SCRYPT_MAX_N or not 1 <= r <= _SCRYPT_MAX_R or not 1 <= p <= _SCRYPT_MAX_P:
         return False
     if len(salt) < 8 or len(expected) != 32:
         return False
     try:
-        digest = Scrypt(salt=salt, length=32, n=n, r=r, p=p).derive(
-            password.encode("utf-8")
-        )
+        digest = Scrypt(salt=salt, length=32, n=n, r=r, p=p).derive(password.encode("utf-8"))
     except Exception:
         return False
     return hmac.compare_digest(digest, expected)

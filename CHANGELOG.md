@@ -7,7 +7,23 @@ a tag in this repository.
 
 ## [Unreleased]
 
-_Nothing yet._
+### Repository
+
+#### Changed
+
+- `lian` now has the same `src/` layout as `lian2`: the package lives in
+  `lian/src/lian`, its tests in `lian/tests`, and its build files (`setup.py`,
+  `requirements.txt`, `MANIFEST.in`, `build.sh`, `README.rst`, `NOTICE`,
+  `THIRD_PARTY_NOTICES.md`, `licenses/`) under `lian/`. The repository root
+  keeps only shared documentation, workspace configuration and both packages.
+  The wheel no longer ships `lian.tests`; tests live next to the package under
+  `lian/tests`.
+- isort 9.0.2 and black 26.12.0 are development tools for both packages
+  (`make format`, `make format-check`); ruff remains the linter for `lian2`.
+
+#### Removed
+
+- The empty `lian/web/` package (session and authentication placeholders).
 
 ## [0.3.0] - 2026-12-21
 

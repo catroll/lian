@@ -11,12 +11,17 @@ versions of the development tools and of the runtime dependencies of `lian`.
 | Tool | Version at the time of writing | Why this one |
 | --- | --- | --- |
 | pytest | 9.2.0 | test runner for both packages |
-| ruff | 0.17.8 | lint and formatter, `lian2` only |
+| ruff | 0.17.8 | lint for `lian2` only |
 | ty | 1.5.0 | type checker for `lian2`; newest stable release on 2026-12-21, same toolchain as uv and ruff |
-| build | 1.6.1 | builds the legacy `lian` distribution from `setup.py` |
+| isort | 9.0.2 | import sorting for both packages: `--py 27` for `lian`, `--py 39` for `lian2`, profile `black` |
+| black | 26.12.0 | formatter for both packages: `-S -l 160` |
+| build | 1.6.1 | builds the legacy `lian` distribution from `lian/setup.py` |
 
-`lian` itself is not linted or reformatted: a formatter would bury its fixes
-under formatting changes, and its Python 2.7 compatible style is deliberate.
+Both packages use a `src/` layout: `lian/src/lian` with tests in `lian/tests`,
+and `lian2/src/lian2` with tests in `lian2/tests`. `lian` keeps its build
+metadata in `lian/setup.py`; `lian2` uses `lian2/pyproject.toml` and uv_build.
+`make format` runs isort and black over both package trees; `make check`
+enforces the same formatting with `--check-only` / `--check`.
 
 ## Targets
 
@@ -25,10 +30,12 @@ under formatting changes, and its Python 2.7 compatible style is deliberate.
 | Target | What it does |
 | --- | --- |
 | `make install` | `uv sync`: creates `.venv` with both packages and the dev tools; safe to repeat |
-| `make test` | both test trees, each with its own pytest configuration |
+| `make test` | both test trees: `lian/tests` and `lian2/tests`, each with its own pytest configuration |
 | `make check` | format check, lint, type check and tests without optional extras: what CI runs first |
 | `make test-extras` | install the `extras` group and run the `lian2` optional-extra tests |
-| `make build` | `lian2` wheel and sdist into `dist/lian2/`, `lian` wheel and sdist into `dist/lian/` |
+| `make build` | `lian2` wheel and sdist into `dist/lian2/`, `lian` wheel and sdist into `dist/lian/`; `lian` is built from `lian/` via its setuptools backend |
+| `make format` | run isort (`--py 27` on `lian`, `--py 39` on `lian2`, profile black) and black (`-S -l 160`) |
+| `make format-check` | check the same isort and black rules without changing files |
 | `make clean` | build output and caches; `.venv` is kept |
 
 To test another interpreter, point the environment elsewhere and sync with
@@ -41,8 +48,10 @@ UV_PROJECT_ENVIRONMENT=/tmp/lian-venv313 make test
 
 ## Tests of `lian`
 
-Tests that need a service use it only when its settings are in the
-environment; otherwise pytest skips them and reports the reason.
+The tests live in `lian/tests` and import `lian` from `lian/src` through the
+root pytest configuration (`pythonpath = ["lian/src"]`). Tests that need a
+service use it only when its settings are in the environment; otherwise pytest
+skips them and reports the reason.
 
 | Service | Variables |
 | --- | --- |

@@ -1,18 +1,17 @@
 # Workspace root for two packages that live in one repository:
 #
-#   lian/   the 2018 toolkit, built by setup.py in this directory
+#   lian/   the 2018 toolkit, built by setuptools from lian/setup.py
 #   lian2/  the new dependency-free library, a uv workspace member
 #
-# The root carries no [project] table on purpose. setuptools reads this file
-# when setup.py runs and rejects a [project] whose fields conflict with the
-# arguments setup() passes.
+# Each package keeps its code under src/ and its tests next to it:
+# lian/src/lian, lian/tests and lian2/src/lian2, lian2/tests.
 
 [tool.uv.workspace]
 members = ["lian2"]
 
 # Runtime dependencies of `lian`, used to build the development environment
-# and in CI. They mirror requirements.txt; tests/test_packaging.py fails when
-# the two lists drift apart.
+# and in CI. They mirror lian/requirements.txt; lian/tests/test_packaging.py
+# fails when the two lists drift apart.
 [dependency-groups]
 lian = [
     "pymysql",
@@ -29,6 +28,8 @@ dev = [
     "build",
     "ruff",
     "ty",
+    "isort",
+    "black",
 ]
 # Optional-extra packages, installed only by `make test-extras` (and the
 # extras step of CI). The default `make check` stays free of them.
@@ -46,8 +47,8 @@ default-groups = ["dev", "lian"]
 
 # Tests of the legacy package. lian2 has its own table in lian2/pyproject.toml
 # and the two trees are run separately so that same-named test modules do not
-# collide.
+# collide. lian is not a uv workspace member, so tests import it from src/.
 [tool.pytest.ini_options]
-testpaths = ["tests", "lian/tests"]
-pythonpath = ["."]
+testpaths = ["lian/tests"]
+pythonpath = ["lian/src"]
 addopts = "-ra"

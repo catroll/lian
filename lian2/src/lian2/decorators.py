@@ -74,9 +74,7 @@ def retry(
     return decorator
 
 
-def ttl_cache(
-    seconds: float, maxsize: int = 128
-) -> Callable[[Callable[P, R]], Callable[P, R]]:
+def ttl_cache(seconds: float, maxsize: int = 128) -> Callable[[Callable[P, R]], Callable[P, R]]:
     """Cache results for ``seconds`` seconds, with at most ``maxsize`` entries.
 
     Thread-safe and bounded; the cache is dropped least-recently-used when

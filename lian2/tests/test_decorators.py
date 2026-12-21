@@ -7,9 +7,7 @@ import lian2.decorators as decorators
 
 def test_retry_retries_until_success_with_backoff(monkeypatch):
     sleeps = []
-    monkeypatch.setattr(
-        decorators.time, "sleep", lambda seconds: sleeps.append(seconds)
-    )
+    monkeypatch.setattr(decorators.time, "sleep", lambda seconds: sleeps.append(seconds))
     calls = []
 
     @decorators.retry(times=4, delay=1, backoff=2)
@@ -41,9 +39,7 @@ def test_retry_stops_after_attempts_and_validates_arguments(monkeypatch):
 
 def test_retry_jitter_is_fractional(monkeypatch):
     sleeps = []
-    monkeypatch.setattr(
-        decorators.time, "sleep", lambda seconds: sleeps.append(seconds)
-    )
+    monkeypatch.setattr(decorators.time, "sleep", lambda seconds: sleeps.append(seconds))
     monkeypatch.setattr(decorators.random, "uniform", lambda low, high: high)
     calls = []
 

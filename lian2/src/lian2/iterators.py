@@ -69,9 +69,7 @@ def group_by[T, K](iterable: Iterable[T], key: Callable[[T], K]) -> dict[K, list
     return dict(groups)
 
 
-def partition[T](
-    iterable: Iterable[T], predicate: Callable[[T], bool]
-) -> tuple[list[T], list[T]]:
+def partition[T](iterable: Iterable[T], predicate: Callable[[T], bool]) -> tuple[list[T], list[T]]:
     """Split items into (predicate true, predicate false).
 
     ``more-itertools.partition`` is the reference implementation.

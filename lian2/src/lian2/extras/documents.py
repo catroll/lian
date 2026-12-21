@@ -54,17 +54,13 @@ def read_xlsx(path: str | os.PathLike[str]) -> dict[str, list[list[Any]]]:
     try:
         result: dict[str, list[list[Any]]] = {}
         for sheet in workbook.worksheets:
-            result[sheet.title] = [
-                list(row) for row in sheet.iter_rows(values_only=True)
-            ]
+            result[sheet.title] = [list(row) for row in sheet.iter_rows(values_only=True)]
         return result
     finally:
         workbook.close()
 
 
-def write_xlsx(
-    path: str | os.PathLike[str], sheets: Mapping[str, Sequence[Sequence[Any]]]
-) -> None:
+def write_xlsx(path: str | os.PathLike[str], sheets: Mapping[str, Sequence[Sequence[Any]]]) -> None:
     """Write an Excel workbook from ``{sheet_name: rows}``."""
     workbook = Workbook()
     default = workbook.active

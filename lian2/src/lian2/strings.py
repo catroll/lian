@@ -55,11 +55,7 @@ def truncate(text: str, max_length: int, suffix: str = "...") -> str:
     >>> truncate("hello world", 8)
     'hello...'
     """
-    if (
-        not isinstance(max_length, int)
-        or isinstance(max_length, bool)
-        or max_length < 0
-    ):
+    if not isinstance(max_length, int) or isinstance(max_length, bool) or max_length < 0:
         raise ValueError("max_length must be a non-negative integer")
     if len(text) <= max_length:
         return text

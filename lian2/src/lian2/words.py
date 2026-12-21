@@ -13,8 +13,5 @@ def int2ordinal(num: int) -> str:
         raise TypeError("num must be an integer")
     if num <= 0:
         raise ValueError("num must be positive")
-    if 10 <= num % 100 <= 20:
-        suffix = "th"
-    else:
-        suffix = {1: "st", 2: "nd", 3: "rd"}.get(num % 10, "th")
+    suffix = "th" if 10 <= num % 100 <= 20 else {1: "st", 2: "nd", 3: "rd"}.get(num % 10, "th")
     return f"{num}{suffix}"
