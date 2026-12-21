@@ -16,6 +16,15 @@ a tag in this repository.
   delegation and `isinstance` support. It replaces the non-thread-safe
   `.instance()` implementation in lian.
 
+### lian
+
+#### Changed
+
+- `frozen_time.py` documents its actual intent in English: it is a per-key
+  accumulator for frozen seconds and deliberately does not intercept or
+  replace `time`/`datetime`; tests cover initialization, accumulation and
+  random initialization.
+
 ## [0.4.0] - 2026-12-21
 
 ### Repository
