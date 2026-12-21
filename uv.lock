@@ -538,7 +538,7 @@ wheels = [
 
 [[package]]
 name = "lian2"
-version = "0.3.0"
+version = "0.4.0"
 source = { editable = "lian2" }
 
 [package.optional-dependencies]

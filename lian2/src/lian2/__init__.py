@@ -5,6 +5,6 @@ lian that is pure functions, rewritten for Python 3.12 and newer, and leaves
 the infrastructure behind. See the repository README for what is implemented.
 """
 
-__version__ = "0.3.0"
+__version__ = "0.4.0"
 
 __all__ = ["__version__"]

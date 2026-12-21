@@ -7,6 +7,10 @@ a tag in this repository.
 
 ## [Unreleased]
 
+_Nothing yet._
+
+## [0.4.0] - 2026-12-21
+
 ### Repository
 
 #### Changed
@@ -24,6 +28,18 @@ a tag in this repository.
 #### Removed
 
 - The empty `lian/web/` package (session and authentication placeholders).
+
+### lian2
+
+#### Added
+
+- Optional infrastructure extras: `orm` (PyMySQL connection pool, SQL
+  builder and `BASE` ORM), `redis` (wrapper with TTL helpers, atomic hash
+  pop and command pass-through), `mongo` (motor asyncio wrapper with
+  monitoring registration) and `mq` (pika AMQP producer with bounded queue
+  and graceful shutdown). Each extra has independent tests and usage
+  documentation in `docs/extras.md`. `make check` still installs no extra;
+  `make test-extras` runs all extra tests.
 
 ## [0.3.0] - 2026-12-21
 
@@ -183,8 +199,9 @@ a tag in this repository.
   and secrets-based random strings with configurable characters. Each module
   has doctests and pytest coverage.
 
-[Unreleased]: https://github.com/catroll/lian/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/catroll/lian/compare/v0.4.0...HEAD
 [0.0.4]: https://github.com/catroll/lian/releases/tag/v0.0.4
 [0.1.0]: https://github.com/catroll/lian/releases/tag/v0.1.0
 [0.2.0]: https://github.com/catroll/lian/releases/tag/v0.2.0
 [0.3.0]: https://github.com/catroll/lian/releases/tag/v0.3.0
+[0.4.0]: https://github.com/catroll/lian/releases/tag/v0.4.0
