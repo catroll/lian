@@ -43,6 +43,7 @@ extras = [
     "pymysql>=1.2.4",
     "redis>=8.2.1",
     "motor>=3.7.1",
+    "pika>=1.5.2",
 ]
 
 [tool.uv]

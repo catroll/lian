@@ -13,6 +13,7 @@ the core keeps working when an extra is not installed.
 | `orm` | `pip install "lian2[orm]"` | `lian2.extras.orm` | MySQL connection pool, condition builder and lightweight ORM |
 | `redis` | `pip install "lian2[redis]"` | `lian2.extras.redis` | Redis wrapper with TTL helpers, atomic hash pop and command pass-through |
 | `mongo` | `pip install "lian2[mongo]"` | `lian2.extras.mongo` | Async MongoDB wrapper and idempotent monitoring registration |
+| `mq` | `pip install "lian2[mq]"` | `lian2.extras.mq` | AMQP producer with daemon worker, bounded queue and graceful shutdown |
 
 Core helpers built on `hashlib`, `hmac` and `secrets` stay in
 `lian2.crypto`; they need no extra.
@@ -48,6 +49,25 @@ image.convert_image("source.png", "source.jpg", image_format="JPEG")
 `make check` installs no extra and skips the extras tests when their
 modules are missing; `make test-extras` installs the `extras` dependency
 group and runs `lian2/tests/extras`.
+
+### MQ usage
+
+```python
+from lian2.extras.mq import MQInstance
+
+producer = MQInstance({"host": "127.0.0.1"}, "jobs")
+producer.connect()
+producer.produce("payload")
+producer.shut_down(timeout=5)
+```
+
+The producer keeps lian's fixed behaviour: the AMQP heartbeat replaces
+heartbeat messages in the business queue, the worker thread is a daemon
+with `shut_down()`, the local queue is bounded and raises `MQQueueFull`,
+connection state is per instance, `close()` clears handles and checks
+`is_open`, `reconnect()` propagates errors, and retry logging is throttled
+with backoff. There is no local broker requirement in the test suite: the
+tests use a fake pika channel.
 
 ### Mongo usage
 
@@ -124,6 +144,7 @@ listed versions had no known OSV entries on that date.
 | `PyMySQL` | 1.2.4 | MIT | Release 2026-11-09 | Pure-Python MySQL driver used by lian's ORM; chosen for the `orm` extra because the legacy ORM and its tests already target it and it keeps the extra lightweight. |
 | `redis-py` | 8.2.1 | MIT | Release 2026-12-14 | Client used by the lian Redis wrapper; active and Python 3.11+; chosen for the `redis` extra. |
 | `motor` | 3.7.1 | Apache-2.0 | Release 2025-05-14; depends on pymongo 4.20.3 (Apache-2.0, release 2026-12-10) | Async MongoDB driver following lian's Mongo wrapper; the extra uses motor's asyncio client and keeps pymongo through motor. |
+| `pika` | 1.5.2 | BSD-3-Clause | Release 2026-12-15 | RabbitMQ/AMQP client used by the lian MQ producer; active and chosen for the `mq` extra. |
 
 The alternatives considered for documents were writing minimal parsers or
 extending the core with heavy dependencies; both would cost more than a
@@ -142,6 +163,10 @@ thin optional wrapper. None of these libraries is imported by the core.
   accept uploads should limit file size and run parsing in an isolated
   process when the input is hostile. The wrappers add no network or shell
   calls.
+- **MQ:** the local queue is bounded and publishing is best-effort per
+  caller; callers should choose a timeout for `shut_down()`. Messages are
+  sent only to the configured broker, and credentials come from the
+  connection parameters supplied by the caller. No paid API is used.
 - **Mongo:** connection strings may contain credentials and belong in the
   caller's configuration or the environment; the wrapper does not log
   connection strings. `asyncio.run`-based `delete_sync` must not be called

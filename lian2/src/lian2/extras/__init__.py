@@ -9,4 +9,5 @@ Each module belongs to an optional dependency group:
 - ``orm`` needs ``lian2[orm]`` (``PyMySQL``)
 - ``redis`` needs ``lian2[redis]`` (``redis``)
 - ``mongo`` and ``mongo_monitoring`` need ``lian2[mongo]`` (``motor``/``pymongo``)
+- ``mq`` needs ``lian2[mq]`` (``pika``)
 """

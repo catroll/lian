@@ -19,6 +19,7 @@ image = ["Pillow>=13.0.0"]
 orm = ["pymysql>=1.2.4"]
 redis = ["redis>=8.2.1"]
 mongo = ["motor>=3.7.1"]
+mq = ["pika>=1.5.2"]
 
 [build-system]
 requires = ["uv_build>=0.9.30,<0.10.0"]
