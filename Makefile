@@ -15,8 +15,8 @@ install: ## Create .venv with both packages and the dev tools (idempotent)
 	$(UV) sync
 
 build: install ## Build lian2 and the legacy lian distribution into dist/
-	$(UV) build --package lian2 --out-dir dist/lian2
-	$(UV) build lian --out-dir dist/lian
+	$(UV) build --package lian2 --out-dir $(CURDIR)/dist/lian2
+	$(UV) build lian --out-dir $(CURDIR)/dist/lian
 
 test: test-lian test-lian2 ## Run the tests of both packages
 
