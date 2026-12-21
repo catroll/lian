@@ -23,6 +23,7 @@ dev = [
 ]
 extras = [
     { name = "cryptography", specifier = ">=51.0.1" },
+    { name = "motor", specifier = ">=3.7.1" },
     { name = "openpyxl", specifier = ">=3.1.5" },
     { name = "pillow", specifier = ">=13.0.0" },
     { name = "pymysql", specifier = ">=1.2.4" },
@@ -552,6 +553,9 @@ docs = [
 image = [
     { name = "pillow" },
 ]
+mongo = [
+    { name = "motor" },
+]
 orm = [
     { name = "pymysql" },
 ]
@@ -562,6 +566,7 @@ redis = [
 [package.metadata]
 requires-dist = [
     { name = "cryptography", marker = "extra == 'crypto'", specifier = ">=51.0.1" },
+    { name = "motor", marker = "extra == 'mongo'", specifier = ">=3.7.1" },
     { name = "openpyxl", marker = "extra == 'docs'", specifier = ">=3.1.5" },
     { name = "pillow", marker = "extra == 'image'", specifier = ">=13.0.0" },
     { name = "pymysql", marker = "extra == 'orm'", specifier = ">=1.2.4" },
@@ -570,7 +575,7 @@ requires-dist = [
     { name = "redis", marker = "extra == 'redis'", specifier = ">=8.2.1" },
     { name = "reportlab", marker = "extra == 'docs'", specifier = ">=5.1.3" },
 ]
-provides-extras = ["crypto", "docs", "image", "orm", "redis"]
+provides-extras = ["crypto", "docs", "image", "orm", "redis", "mongo"]
 
 [[package]]
 name = "lxml"

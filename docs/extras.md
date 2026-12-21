@@ -12,6 +12,7 @@ the core keeps working when an extra is not installed.
 | `image` | `pip install "lian2[image]"` | `lian2.extras.image` | Resize, thumbnail and convert images |
 | `orm` | `pip install "lian2[orm]"` | `lian2.extras.orm` | MySQL connection pool, condition builder and lightweight ORM |
 | `redis` | `pip install "lian2[redis]"` | `lian2.extras.redis` | Redis wrapper with TTL helpers, atomic hash pop and command pass-through |
+| `mongo` | `pip install "lian2[mongo]"` | `lian2.extras.mongo` | Async MongoDB wrapper and idempotent monitoring registration |
 
 Core helpers built on `hashlib`, `hmac` and `secrets` stay in
 `lian2.crypto`; they need no extra.
@@ -47,6 +48,25 @@ image.convert_image("source.png", "source.jpg", image_format="JPEG")
 `make check` installs no extra and skips the extras tests when their
 modules are missing; `make test-extras` installs the `extras` dependency
 group and runs `lian2/tests/extras`.
+
+### Mongo usage
+
+```python
+import asyncio
+from lian2.extras import mongo
+
+mongo.DBS["main"] = {"args": ("mongodb://127.0.0.1:27017",), "kwargs": {}}
+client = mongo.MongoClient()
+asyncio.run(client.ping("main"))
+asyncio.run(client.delete("main", "app", "items", "65f000000000000000000000"))
+document = asyncio.run(client.read_fail("app", "failures"))
+```
+
+The wrapper uses motor's asyncio client, caches one client per configured
+name, sets connect/socket/server-selection timeouts, returns the first
+document from `read_fail(db, col)` without overwriting earlier results, and
+offers `delete_sync()` for code outside a running event loop. Monitoring is
+idempotent and can be removed with `mongo_monitoring.unregister()`.
 
 ### Redis usage
 
@@ -103,6 +123,7 @@ listed versions had no known OSV entries on that date.
 | `Pillow` | 13.0.0 | MIT-CMU | Release 2026-10-16; repository commits 2026-12-20 | The standard image library; chosen for the image extra. |
 | `PyMySQL` | 1.2.4 | MIT | Release 2026-11-09 | Pure-Python MySQL driver used by lian's ORM; chosen for the `orm` extra because the legacy ORM and its tests already target it and it keeps the extra lightweight. |
 | `redis-py` | 8.2.1 | MIT | Release 2026-12-14 | Client used by the lian Redis wrapper; active and Python 3.11+; chosen for the `redis` extra. |
+| `motor` | 3.7.1 | Apache-2.0 | Release 2025-05-14; depends on pymongo 4.20.3 (Apache-2.0, release 2026-12-10) | Async MongoDB driver following lian's Mongo wrapper; the extra uses motor's asyncio client and keeps pymongo through motor. |
 
 The alternatives considered for documents were writing minimal parsers or
 extending the core with heavy dependencies; both would cost more than a
@@ -121,6 +142,11 @@ thin optional wrapper. None of these libraries is imported by the core.
   accept uploads should limit file size and run parsing in an isolated
   process when the input is hostile. The wrappers add no network or shell
   calls.
+- **Mongo:** connection strings may contain credentials and belong in the
+  caller's configuration or the environment; the wrapper does not log
+  connection strings. `asyncio.run`-based `delete_sync` must not be called
+  from inside a running event loop. Monitoring logs command metadata, not
+  document payloads.
 - **Redis:** keys and values are sent only to the configured server; the
   wrapper does not log command arguments, only slow command names. Lua
   `hpop` is atomic. Callers supply connection credentials; no paid API.
