@@ -6,4 +6,5 @@ Each module belongs to an optional dependency group:
 - ``documents`` needs ``lian2[docs]`` (``python-docx``, ``openpyxl``,
   ``pypdf`` and ``reportlab``)
 - ``image`` needs ``lian2[image]`` (``Pillow``)
+- ``orm`` needs ``lian2[orm]`` (``PyMySQL``)
 """

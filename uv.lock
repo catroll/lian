@@ -25,6 +25,7 @@ extras = [
     { name = "cryptography", specifier = ">=51.0.1" },
     { name = "openpyxl", specifier = ">=3.1.5" },
     { name = "pillow", specifier = ">=13.0.0" },
+    { name = "pymysql", specifier = ">=1.2.4" },
     { name = "pypdf", specifier = ">=7.4.2" },
     { name = "python-docx", specifier = ">=1.2.0" },
     { name = "reportlab", specifier = ">=5.1.3" },
@@ -550,17 +551,21 @@ docs = [
 image = [
     { name = "pillow" },
 ]
+orm = [
+    { name = "pymysql" },
+]
 
 [package.metadata]
 requires-dist = [
     { name = "cryptography", marker = "extra == 'crypto'", specifier = ">=51.0.1" },
     { name = "openpyxl", marker = "extra == 'docs'", specifier = ">=3.1.5" },
     { name = "pillow", marker = "extra == 'image'", specifier = ">=13.0.0" },
+    { name = "pymysql", marker = "extra == 'orm'", specifier = ">=1.2.4" },
     { name = "pypdf", marker = "extra == 'docs'", specifier = ">=7.4.2" },
     { name = "python-docx", marker = "extra == 'docs'", specifier = ">=1.2.0" },
     { name = "reportlab", marker = "extra == 'docs'", specifier = ">=5.1.3" },
 ]
-provides-extras = ["crypto", "docs", "image"]
+provides-extras = ["crypto", "docs", "image", "orm"]
 
 [[package]]
 name = "lxml"

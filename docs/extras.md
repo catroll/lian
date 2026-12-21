@@ -10,6 +10,7 @@ the core keeps working when an extra is not installed.
 | `crypto` | `pip install "lian2[crypto]"` | `lian2.extras.crypto` | Fernet symmetric encryption, Scrypt password hashing |
 | `docs` | `pip install "lian2[docs]"` | `lian2.extras.documents` | Word, Excel and PDF read/write wrappers |
 | `image` | `pip install "lian2[image]"` | `lian2.extras.image` | Resize, thumbnail and convert images |
+| `orm` | `pip install "lian2[orm]"` | `lian2.extras.orm` | MySQL connection pool, condition builder and lightweight ORM |
 
 Core helpers built on `hashlib`, `hmac` and `secrets` stay in
 `lian2.crypto`; they need no extra.
@@ -46,6 +47,26 @@ image.convert_image("source.png", "source.jpg", image_format="JPEG")
 modules are missing; `make test-extras` installs the `extras` dependency
 group and runs `lian2/tests/extras`.
 
+### ORM usage
+
+```python
+from lian2.extras.orm import BASE, ConnectionPool, execute, transaction
+
+ConnectionPool.init({"main": {"host": "127.0.0.1", "user": "root", "database": "app"}})
+execute("INSERT INTO items (name) VALUES (%s)", ("first",), db_label="main")
+with transaction("main") as connection:
+    cursor = connection.cursor()
+    cursor.execute("UPDATE items SET name = %s WHERE id = %s", ("second", 1))
+```
+
+The port follows the fixed lian ORM: labelled pools, lazy connections,
+bounded acquire/connect timeouts, validated identifiers, escaped values,
+LIKE wildcard escaping, parameterized `execute`/`query`, `INSERT IGNORE`,
+required conditions on update/delete, a single-query `find`, and no SQL
+literals in logs. `BASE` subclasses provide `select`, `find`, `insert`,
+`insert_many`, `update`, `count` and `delete`; `transaction()` commits or
+rolls back on one connection.
+
 ## Library evaluation (2026-12-21)
 
 Versions were taken from PyPI on 2026-12-21; activity and licence checks
@@ -60,6 +81,7 @@ listed versions had no known OSV entries on that date.
 | `pypdf` | 7.4.2 | BSD-3-Clause | Release 2026-12-19; repository commits 2026-12-19 | PDF text extraction and page reading; chosen over a second parser because it is actively maintained under a permissive licence. |
 | `reportlab` | 5.1.3 | BSD | Release 2026-12-01 | Simple text PDF creation; mature and active, and has no dependency pull-in. |
 | `Pillow` | 13.0.0 | MIT-CMU | Release 2026-10-16; repository commits 2026-12-20 | The standard image library; chosen for the image extra. |
+| `PyMySQL` | 1.2.4 | MIT | Release 2026-11-09 | Pure-Python MySQL driver used by lian's ORM; chosen for the `orm` extra because the legacy ORM and its tests already target it and it keeps the extra lightweight. |
 
 The alternatives considered for documents were writing minimal parsers or
 extending the core with heavy dependencies; both would cost more than a
@@ -78,6 +100,10 @@ thin optional wrapper. None of these libraries is imported by the core.
   accept uploads should limit file size and run parsing in an isolated
   process when the input is hostile. The wrappers add no network or shell
   calls.
+- **ORM:** identifiers are validated, values are escaped, statements can be
+  parameterized, update/delete require conditions and SQL literals are not
+  logged. Database credentials belong in the caller's configuration or the
+  environment. Pool connections are released to a bounded pool.
 - **Cost:** every extra runs locally; there are no paid APIs, network
   egress, quotas or background jobs. Disk use is proportional to the file
   the caller asks to write; callers should cap uploaded file sizes.
