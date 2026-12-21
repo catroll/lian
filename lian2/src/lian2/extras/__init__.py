@@ -7,4 +7,5 @@ Each module belongs to an optional dependency group:
   ``pypdf`` and ``reportlab``)
 - ``image`` needs ``lian2[image]`` (``Pillow``)
 - ``orm`` needs ``lian2[orm]`` (``PyMySQL``)
+- ``redis`` needs ``lian2[redis]`` (``redis``)
 """

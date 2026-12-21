@@ -11,6 +11,7 @@ the core keeps working when an extra is not installed.
 | `docs` | `pip install "lian2[docs]"` | `lian2.extras.documents` | Word, Excel and PDF read/write wrappers |
 | `image` | `pip install "lian2[image]"` | `lian2.extras.image` | Resize, thumbnail and convert images |
 | `orm` | `pip install "lian2[orm]"` | `lian2.extras.orm` | MySQL connection pool, condition builder and lightweight ORM |
+| `redis` | `pip install "lian2[redis]"` | `lian2.extras.redis` | Redis wrapper with TTL helpers, atomic hash pop and command pass-through |
 
 Core helpers built on `hashlib`, `hmac` and `secrets` stay in
 `lian2.crypto`; they need no extra.
@@ -47,6 +48,25 @@ image.convert_image("source.png", "source.jpg", image_format="JPEG")
 modules are missing; `make test-extras` installs the `extras` dependency
 group and runs `lian2/tests/extras`.
 
+### Redis usage
+
+```python
+from lian2.extras.redis import Redis
+
+client = Redis(host="127.0.0.1", port=6379, db=0)
+client.set("key", "value", seconds=60)
+client.set_list("items", ["a", "b"])
+client.set_list("items", ["c"], first_push=False)
+client.hset("jobs", "one", "payload")
+assert client.hpop("jobs") == "payload"
+```
+
+The wrapper keeps the lian Redis API: connection keywords pass through,
+unwrapped commands are forwarded, `set()` does not expire by default,
+`set_list(first_push=False)` appends, `keys()` follows every SCAN page,
+`gets()` uses a local pipeline, `hpop()` is atomic with a Lua script and
+`instance()` accepts connection arguments.
+
 ### ORM usage
 
 ```python
@@ -82,6 +102,7 @@ listed versions had no known OSV entries on that date.
 | `reportlab` | 5.1.3 | BSD | Release 2026-12-01 | Simple text PDF creation; mature and active, and has no dependency pull-in. |
 | `Pillow` | 13.0.0 | MIT-CMU | Release 2026-10-16; repository commits 2026-12-20 | The standard image library; chosen for the image extra. |
 | `PyMySQL` | 1.2.4 | MIT | Release 2026-11-09 | Pure-Python MySQL driver used by lian's ORM; chosen for the `orm` extra because the legacy ORM and its tests already target it and it keeps the extra lightweight. |
+| `redis-py` | 8.2.1 | MIT | Release 2026-12-14 | Client used by the lian Redis wrapper; active and Python 3.11+; chosen for the `redis` extra. |
 
 The alternatives considered for documents were writing minimal parsers or
 extending the core with heavy dependencies; both would cost more than a
@@ -100,6 +121,9 @@ thin optional wrapper. None of these libraries is imported by the core.
   accept uploads should limit file size and run parsing in an isolated
   process when the input is hostile. The wrappers add no network or shell
   calls.
+- **Redis:** keys and values are sent only to the configured server; the
+  wrapper does not log command arguments, only slow command names. Lua
+  `hpop` is atomic. Callers supply connection credentials; no paid API.
 - **ORM:** identifiers are validated, values are escaped, statements can be
   parameterized, update/delete require conditions and SQL literals are not
   logged. Database credentials belong in the caller's configuration or the
